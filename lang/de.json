@@ -270,6 +270,13 @@
       "None": "Kein Hintergrund",
       "Pick": "Bild wählen",
       "NoBrowse": "Du darfst keine Dateien durchsuchen. Füge stattdessen einen Bildpfad oder eine URL ins Feld ein."
+    },
+    "Undress": {
+      "Take": "Alle Ausrüstung ausziehen (bleibt auf der Paperdoll, zählt nicht mehr zur RK). Alt + Klick auf einen Slot: nur dieses Teil.",
+      "Put": "Alle Ausrüstung wieder anziehen",
+      "Off": "{name} hat die Ausrüstung ausgezogen.",
+      "On": "{name} hat die Ausrüstung wieder angezogen.",
+      "Unworn": "Ausgezogen – zählt nicht (Alt + Klick zum Anziehen)"
     }
   }
 }

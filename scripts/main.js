@@ -523,6 +523,25 @@ async function removeFromSet(actor, item, set, which, containerId) {
   await commit(actor, setsUpdate(data), [update]);
 }
 
+/** Gegenstände in Körper-Slots (ohne Hände/Behälter). */
+const bodyItems = actor => getDoll(actor).slots.map(e => actor.items.get(e.i)).filter(i => i && (i.system.equipped !== undefined));
+
+/** Ein Teil an- oder ausziehen – es bleibt auf der Paperdoll. */
+async function toggleWorn(actor, item) {
+  if ( !item || (item.system.equipped === undefined) ) return;
+  await actor.updateEmbeddedDocuments("Item", [{ _id: item.id, "system.equipped": !item.system.equipped }], { aid: true });
+}
+
+/** Alle Körper-Slots aus- bzw. wieder anziehen. Waffen und Behälter bleiben unverändert. */
+async function toggleUndress(actor) {
+  const items = bodyItems(actor);
+  if ( !items.length ) return;
+  const anyOn = items.some(i => i.system.equipped);
+  const updates = items.filter(i => i.system.equipped === anyOn).map(i => ({ _id: i.id, "system.equipped": !anyOn }));
+  if ( updates.length ) await actor.updateEmbeddedDocuments("Item", updates, { aid: true });
+  ui.notifications.info(L(anyOn ? "Undress.Off" : "Undress.On", { name: actor.name }));
+}
+
 async function switchSet(actor, n) {
   const data = getSets(actor);
   if ( data.active === n ) return;
@@ -1147,7 +1166,8 @@ function renderSlot(actor, slot, d, editable) {
   const a = slot;
   const item = actor.items.get(slotItemId(d, slot.id));
   const label = slotLabel(slot);
-  return `<div class="aid-slot ${item ? "filled" : "empty"}" style="left:${a.x}%;top:${a.y}%"
+  const off = item && (item.system.equipped === false);
+  return `<div class="aid-slot ${item ? "filled" : "empty"} ${off ? "unworn" : ""}" style="left:${a.x}%;top:${a.y}%"
       data-aid-drop="slot" data-slot="${esc(slot.id)}" ${item ? `data-aid-item="${item.id}" ${tipAttrs(item, slot.x > 50 ? "LEFT" : "RIGHT")}` : `data-tooltip="${esc(label)}"`}>
       <div class="aid-tile" ${item && editable ? "draggable=\"true\"" : ""}>${item ? img(item.img, item.name) + attuneBadge(item) : slotIcon(slot)}</div>
     </div>`;
@@ -1214,6 +1234,15 @@ function renderContainerSlots(actor, d, editable) {
     </section>`;
 }
 
+function undressBtn(actor, editable) {
+  if ( !editable ) return "";
+  const items = bodyItems(actor);
+  if ( !items.length ) return "";
+  const dressed = items.some(i => i.system.equipped);
+  const tip = esc(L(dressed ? "Undress.Take" : "Undress.Put"));
+  return `<button type="button" class="aid-auto ${dressed ? "" : "active"}" data-aid-undress data-tooltip="${tip}" aria-label="${tip}"><i class="fa-solid ${dressed ? "fa-shirt" : "fa-person"}" inert></i></button>`;
+}
+
 function renderDoll(app, actor) {
   const editable = app.isEditable && canEdit(actor);
   const layout = getLayout();
@@ -1230,7 +1259,7 @@ function renderDoll(app, actor) {
     ? `<button type="button" class="aid-auto" data-aid-colors data-tooltip="${esc(L("Colors.Button"))}" aria-label="${esc(L("Colors.Button"))}"><i class="fa-solid fa-palette" inert></i></button>` : "";
   return `<aside class="aid-doll ${editable ? "editable" : "locked"} aid-hl-${esc(setting("emptyHighlight"))}" style="--aid-icon-color:${iconColor(actor)}">
       <section class="aid-card">
-        <header class="aid-header"><h3 data-tooltip="InventoryDoll v${esc(game.modules.get(ID)?.version ?? "?")}">${esc(L("Doll.Title"))}</h3>${palette}${auto}${gear}<button type="button" class="aid-auto" data-aid-classic data-tooltip="${esc(L("Classic.Switch"))}" aria-label="${esc(L("Classic.Switch"))}"><i class="fa-solid fa-table-list" inert></i></button></header>
+        <header class="aid-header"><h3 data-tooltip="InventoryDoll v${esc(game.modules.get(ID)?.version ?? "?")}">${esc(L("Doll.Title"))}</h3>${palette}${undressBtn(actor, editable)}${auto}${gear}<button type="button" class="aid-auto" data-aid-classic data-tooltip="${esc(L("Classic.Switch"))}" aria-label="${esc(L("Classic.Switch"))}"><i class="fa-solid fa-table-list" inert></i></button></header>
         <div class="aid-figure ${backgroundFor(actor) ? "has-bg" : ""}">
           ${backgroundFor(actor) ? `<div class="aid-bg" style='background-image:${esc(cssUrl(backgroundFor(actor)))}'></div>` : ""}
           <div class="aid-portrait">${img(actor.img, actor.name)}</div>
@@ -1503,7 +1532,9 @@ function bindDoll(app, actor, aside) {
     el.addEventListener("click", ev => {
       if ( ev.target.closest("select, button, input") ) return;
       ev.preventDefault();
-      useItem(actor.items.get(el.dataset.aidItem), ev);
+      const item = actor.items.get(el.dataset.aidItem);
+      if ( ev.altKey && (el.dataset.aidDrop === "slot") && editable ) return toggleWorn(actor, item);
+      useItem(item, ev);
     });
     el.addEventListener("contextmenu", ev => {
       ev.preventDefault();
@@ -1539,6 +1570,12 @@ function bindDoll(app, actor, aside) {
     ev.stopPropagation();
     if ( editable || actor.isOwner ) switchSet(actor, b.dataset.aidSet);
   }));
+
+  aside.querySelector("[data-aid-undress]")?.addEventListener("click", ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    toggleUndress(actor);
+  });
 
   aside.querySelector("[data-aid-classic]")?.addEventListener("click", ev => {
     ev.preventDefault();

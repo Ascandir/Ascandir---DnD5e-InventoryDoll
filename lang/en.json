@@ -270,6 +270,13 @@
       "None": "No background",
       "Pick": "Choose image",
       "NoBrowse": "You are not allowed to browse files. Paste an image path or URL into the field instead."
+    },
+    "Undress": {
+      "Take": "Take off all equipment (stays on the paperdoll, no longer counts for AC). Alt + click a slot: single item.",
+      "Put": "Put all equipment back on",
+      "Off": "{name} took off their equipment.",
+      "On": "{name} put their equipment back on.",
+      "Unworn": "Taken off – does not count (Alt + click to put on)"
     }
   }
 }

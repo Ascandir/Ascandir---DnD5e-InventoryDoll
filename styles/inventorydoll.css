@@ -665,3 +665,16 @@
 .aid-file input { flex: 1; min-width: 0; }
 .aid-file button { width: 30px; flex: none; min-height: 0; padding: 0; }
 .aid-error { margin: 4px 0; padding: 4px 8px; border-radius: 3px; background: rgba(160, 30, 40, .25); color: #ffb3b3; font-size: 12px; }
+
+/* ---------- v0.2.48: ausgezogene Ausrüstung ---------- */
+.aid-figure .aid-slot.unworn .aid-tile { border-style: dashed; }
+.aid-figure .aid-slot.unworn .aid-tile img { filter: grayscale(1) brightness(.75); opacity: .55; }
+.aid-figure .aid-slot.unworn .aid-tile::after {
+  content: "\f553"; /* fa-shirt */
+  font-family: "Font Awesome 6 Pro", "Font Awesome 6 Free"; font-weight: 900;
+  position: absolute; right: -5px; bottom: -5px;
+  width: 16px; height: 16px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 8px; background: #1b1c20; color: #e08080; border: 1px solid #e08080;
+}
+.aid-header .aid-auto.active { color: #e08080; }
