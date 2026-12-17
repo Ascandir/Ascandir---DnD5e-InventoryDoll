@@ -26,6 +26,7 @@ https://github.com/Ascandir/Ascandir---DnD5e-InventoryDoll/releases/latest/downl
 - **Boden:** Gegenstand auf das Bodenfeld ziehen = neben dem eigenen Token ablegen (braucht *Ascandir - DnD5e Lootplacement* oder *Item Piles*).
 - **Ausziehen:** Der Hemd-Knopf oben an der Paperdoll zieht alle Ausrüstung der Körper-Slots aus bzw. wieder an – sie bleibt auf der Paperdoll, zählt ausgezogen aber nicht zur Rüstungsklasse. Alt + Klick auf einen Slot zieht nur dieses Teil aus/an. Waffen und Behälter bleiben unverändert.
 - Der Zauberstab-Knopf oben sortiert bereits ausgerüstete Gegenstände automatisch in passende Slots.
+- Der Kisten-Knopf daneben sortiert alles unter **„Nicht verstaut“** in die bereits angebundenen Behälter – Primärbehälter zuerst und nur so weit, wie Platz ist. Gleichnamige Gegenstände werden im Behälter zu einem Stapel zusammengeführt; was nicht mehr passt, bleibt liegen.
 - Wird ein Gegenstand in der Liste rechts ausgerüstet (Schild-Symbol), wandert er automatisch auf den passenden Slot – Waffen und Schilde ins aktive Waffenset. Ist der Slot belegt, wird getauscht und das Alte landet im Primär-Behälter.
 
 **Rechts – Behälter**
@@ -60,7 +61,7 @@ Oder direkt im Charakterbogen: Bogen in den Bearbeiten-Modus schalten, dann oben
 - Slot anklicken → **Slot-Typ** wählen (Kopf, Augen, Hals, Umhang, Rüstung, Kleidung, Handgelenke, Hände, Gürtel, Füße, Ring, Schmuckstück, Fokus, Wundersam), Beschriftung ändern oder Slot entfernen.
 - Anzahl der Behälter-Slots einstellen.
 
-Weitere Einstellungen: Spieler dürfen ausrüsten, Slot-Typen streng prüfen, Getragenes in der Liste ausblenden, Ablegen auf den Boden.
+Weitere Einstellungen: Spieler dürfen ausrüsten, Slot-Typen streng prüfen, Getragenes in der Liste ausblenden, Ablegen auf den Boden. Optional halbiert der SL alle Bewegungsraten der Charaktere, solange etwas unter „Nicht verstaut“ liegt – auch ein loser Behälter oder Münzhaufen zählt mit.
 
 ### Wie erkennt das Modul den Slot-Typ?
 
