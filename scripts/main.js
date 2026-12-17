@@ -692,6 +692,149 @@ async function autoFill(actor, { loose = true, containers = true, quiet = false 
   return updates.length;
 }
 
+/* -------------------------------------------- */
+/*  Nicht Verstautes einsortieren               */
+/* -------------------------------------------- */
+
+/** Alles, was sichtbar unter „Nicht verstaut“ liegt (weder getragen noch in einem Behälter). */
+function unstowedItems(actor) {
+  const worn = wornIds(actor);
+  return [...actor.items].filter(item => {
+    if ( !inInventory(item) || item.system.container || worn.has(item.id) ) return false;
+    if ( purseActive() && isPurse(item) ) return false;
+    return true;
+  });
+}
+
+/** Nur bereits an der Paperdoll angebundene Behälter, Primärbehälter zuerst. */
+function stowTargets(actor) {
+  const seen = new Set();
+  const targets = [];
+  for ( const id of getDoll(actor).containers ) {
+    if ( !id || seen.has(id) ) continue;
+    const container = actor.items.get(id);
+    if ( !container || (container.type !== "container") || (purseActive() && isPurse(container)) ) continue;
+    seen.add(id);
+    targets.push(container);
+  }
+  return targets;
+}
+
+/** Füllstand eines Behälters für die Kapazitätsprüfung (null = unbegrenzt). */
+function stowCapacity(container) {
+  const cap = container.system.capacity ?? {};
+  if ( cap.count ) {
+    return {
+      type: "count",
+      used: Math.max(0, Number(container.system.contentsCount) || 0),
+      max: Math.max(0, Number(cap.count) || 0)
+    };
+  }
+  if ( cap.weight?.value ) {
+    return {
+      type: "weight",
+      used: Math.max(0, Number(container.system.contentsWeight) || 0),
+      max: Math.max(0, Number(cap.weight.value) || 0),
+      units: cap.weight.units ?? container.system.weight?.units
+    };
+  }
+  return null;
+}
+
+/** Wie viel ein Gegenstand zur Kapazität eines Behälters beiträgt. */
+function stowContribution(item, container, state) {
+  const qty = Math.max(1, Number(item.system.quantity) || 1);
+  if ( state.type === "count" ) {
+    const nested = (item.type === "container") ? Math.max(0, Number(item.system.contentsCount) || 0) : 0;
+    return qty + nested;
+  }
+  let weight;
+  try {
+    if ( typeof item.system.totalWeightIn === "function" ) weight = item.system.totalWeightIn(state.units);
+  } catch { /* Rückfall unten */ }
+  if ( !Number.isFinite(Number(weight)) || (weight instanceof Promise) ) {
+    weight = Number(item.system.totalWeight);
+    if ( !Number.isFinite(weight) ) weight = (Number(item.system.weight?.value) || 0) * qty;
+  }
+  return Math.max(0, Number(weight) || 0);
+}
+
+const stowing = new Set();
+
+/** Alles unter „Nicht verstaut“ in die ausgerüsteten Behälter legen und gleiche Stapel zusammenführen. */
+async function stowUnstowed(actor) {
+  if ( !canEdit(actor) || stowing.has(actor.uuid) ) return;
+  const items = unstowedItems(actor);
+  if ( !items.length ) return;
+  const targets = stowTargets(actor);
+  if ( !targets.length ) {
+    ui.notifications.warn(L("Warn.NoStowTarget"));
+    return;
+  }
+  stowing.add(actor.uuid);
+  try {
+    const states = new Map(targets.map(c => [c.id, stowCapacity(c)]));
+    const updates = [];
+    let placed = 0;
+    for ( const item of items ) {
+      let chosen = null;
+      for ( const container of targets ) {
+        if ( (item.type === "container") && isInside(actor, container.id, item.id) ) continue;
+        const state = states.get(container.id);
+        if ( !state ) { chosen = container; break; }
+        const add = stowContribution(item, container, state);
+        if ( (state.used + add) <= (state.max + 1e-6) ) {
+          state.used += add;
+          chosen = container;
+          break;
+        }
+      }
+      if ( !chosen ) continue;
+      updates.push(stowUpdate(item, chosen.id));
+      placed++;
+    }
+    if ( !updates.length ) {
+      ui.notifications.warn(L("Warn.ContainerFull", { count: items.length }));
+      return;
+    }
+    await commit(actor, null, updates);
+    ui.notifications.info(L("Info.StowedAll", { count: placed }));
+    const left = items.length - placed;
+    if ( left > 0 ) ui.notifications.warn(L("Warn.ContainerFull", { count: left }));
+  } finally {
+    stowing.delete(actor.uuid);
+  }
+}
+
+/**
+ * Optionale SL-Regel: Solange etwas unter „Nicht verstaut“ liegt, sind alle Bewegungsraten halbiert.
+ * Läuft nach der dnd5e-Berechnung (Bedingungen, Erschöpfung, Last) und verändert nur abgeleitete Daten.
+ */
+function applyUnstowedMovement(actor) {
+  if ( (actor?.type !== "character") || !setting("unstowedMovement") ) return;
+  if ( !unstowedItems(actor).length ) return;
+  const movement = actor.system?.attributes?.movement;
+  const speeds = movement?.speeds;
+  if ( !speeds || (typeof speeds !== "object") ) return;
+  let max = 0;
+  for ( const type of Object.keys(speeds) ) {
+    const value = Math.max(0, Number(speeds[type]) || 0);
+    speeds[type] = value / 2;
+    max = Math.max(max, speeds[type]);
+  }
+  if ( "max" in movement ) movement.max = max;
+  if ( "speed" in movement ) movement.speed = Number(speeds.walk) || 0;
+}
+
+function onUnstowedMovementToggle() {
+  for ( const actor of game.actors ?? [] ) {
+    if ( actor.type !== "character" ) continue;
+    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
+  }
+  rerenderSheets();
+}
+
+
 /**
  * Wird ein Gegenstand außerhalb der Paperdoll ausgerüstet (z. B. Schild-Symbol in der Liste),
  * kommt er automatisch auf den passenden Slot bzw. ins aktive Waffenset.
@@ -1253,13 +1396,15 @@ function renderDoll(app, actor) {
     ? `<div class="aid-ground" data-aid-drop="ground"><i class="fa-solid fa-arrow-down-to-line" inert></i> ${esc(L("Ground.Zone"))}</div>` : "";
   const auto = editable
     ? `<button type="button" class="aid-auto" data-aid-auto data-tooltip="${esc(L("Doll.AutoFillHint"))}" aria-label="${esc(L("Doll.AutoFill"))}"><i class="fa-solid fa-wand-magic-sparkles" inert></i></button>` : "";
+  const stow = editable
+    ? `<button type="button" class="aid-auto" data-aid-stow data-tooltip="${esc(L("Doll.StowAllHint"))}" aria-label="${esc(L("Doll.StowAll"))}"><i class="fa-solid fa-boxes-stacked" inert></i></button>` : "";
   const gear = (game.user.isGM && app.isEditMode)
     ? `<button type="button" class="aid-auto" data-aid-config data-tooltip="${esc(L("Doll.Config"))}" aria-label="${esc(L("Doll.Config"))}"><i class="fa-solid fa-gear" inert></i></button>` : "";
   const palette = actor.isOwner
     ? `<button type="button" class="aid-auto" data-aid-colors data-tooltip="${esc(L("Colors.Button"))}" aria-label="${esc(L("Colors.Button"))}"><i class="fa-solid fa-palette" inert></i></button>` : "";
   return `<aside class="aid-doll ${editable ? "editable" : "locked"} aid-hl-${esc(setting("emptyHighlight"))}" style="--aid-icon-color:${iconColor(actor)}">
       <section class="aid-card">
-        <header class="aid-header"><h3 data-tooltip="InventoryDoll v${esc(game.modules.get(ID)?.version ?? "?")}">${esc(L("Doll.Title"))}</h3>${palette}${undressBtn(actor, editable)}${auto}${gear}<button type="button" class="aid-auto" data-aid-classic data-tooltip="${esc(L("Classic.Switch"))}" aria-label="${esc(L("Classic.Switch"))}"><i class="fa-solid fa-table-list" inert></i></button></header>
+        <header class="aid-header"><h3 data-tooltip="InventoryDoll v${esc(game.modules.get(ID)?.version ?? "?")}">${esc(L("Doll.Title"))}</h3>${palette}${undressBtn(actor, editable)}${auto}${stow}${gear}<button type="button" class="aid-auto" data-aid-classic data-tooltip="${esc(L("Classic.Switch"))}" aria-label="${esc(L("Classic.Switch"))}"><i class="fa-solid fa-table-list" inert></i></button></header>
         <div class="aid-figure ${backgroundFor(actor) ? "has-bg" : ""}">
           ${backgroundFor(actor) ? `<div class="aid-bg" style='background-image:${esc(cssUrl(backgroundFor(actor)))}'></div>` : ""}
           <div class="aid-portrait">${img(actor.img, actor.name)}</div>
@@ -1598,6 +1743,12 @@ function bindDoll(app, actor, aside) {
   aside.querySelector("[data-aid-auto]")?.addEventListener("click", ev => {
     ev.preventDefault();
     autoFill(actor);
+  });
+
+  aside.querySelector("[data-aid-stow]")?.addEventListener("click", ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    stowUnstowed(actor).catch(err => console.error(`${ID} | Nicht Verstautes einsortieren`, err));
   });
 
   aside.querySelectorAll("[data-aid-ammo]").forEach(s => {
@@ -2316,7 +2467,7 @@ class LayoutEditor extends ApplicationV2 {
 const GM_SETTINGS = [
   { group: "General", keys: ["enabled", "hideSidebar", "playersEquip", "hideWornInList", "emptyHighlight"] },
   { group: "Background", keys: ["bgPlayers", "bgGlobal"] },
-  { group: "Equip", keys: ["newUnequipped", "autoEquip", "autoContainers", "strictSlots", "autoAttune", "allowGround"] },
+  { group: "Equip", keys: ["newUnequipped", "autoEquip", "autoContainers", "unstowedMovement", "strictSlots", "autoAttune", "allowGround"] },
   { group: "Purse", keys: ["purseEnabled", "purseCapacity"] }
 ];
 
@@ -2543,6 +2694,7 @@ Hooks.once("init", () => {
   reg("newUnequipped", { name: "AID.Settings.NewUnequipped.Name", hint: "AID.Settings.NewUnequipped.Hint", type: Boolean, default: true });
   reg("autoEquip", { name: "AID.Settings.AutoEquip.Name", hint: "AID.Settings.AutoEquip.Hint", type: Boolean, default: true });
   reg("autoContainers", { name: "AID.Settings.AutoContainers.Name", hint: "AID.Settings.AutoContainers.Hint", type: Boolean, default: false });
+  reg("unstowedMovement", { name: "AID.Settings.UnstowedMovement.Name", hint: "AID.Settings.UnstowedMovement.Hint", type: Boolean, default: false, onChange: onUnstowedMovementToggle });
   reg("autoAttune", { name: "AID.Settings.Attune.Name", hint: "AID.Settings.Attune.Hint", type: Boolean, default: true });
   reg("emptyHighlight", {
     name: "AID.Settings.Highlight.Name", hint: "AID.Settings.Highlight.Hint", type: String, default: "outline",
@@ -2566,6 +2718,7 @@ Hooks.once("setup", () => {
   ActorCls.prototype.prepareDerivedData = function(...args) {
     const r = prep.apply(this, args);
     try { applyPurseTotals(this); } catch ( err ) { console.error(`${ID} | Geldbörse`, err); }
+    try { applyUnstowedMovement(this); } catch ( err ) { console.error(`${ID} | Bewegung`, err); }
     return r;
   };
 

@@ -38,6 +38,8 @@
       "ACShort": "RK",
       "AutoFill": "Ausgerüstetes einsortieren",
       "AutoFillHint": "Bereits ausgerüstete Gegenstände in passende Slots legen und Behälter anbinden",
+      "StowAll": "Nicht Verstautes einsortieren",
+      "StowAllHint": "Alle Gegenstände unter „Nicht verstaut“ in die ausgerüsteten Behälter legen – nur so weit, wie Platz ist; der Primärbehälter kommt zuerst. Gleiche Gegenstände werden im Behälter zusammengeführt.",
       "Config": "Paperdoll-Einstellungen"
     },
     "Sets": {
@@ -89,11 +91,14 @@
       "NotReachable": "{item} ist verstaut und kann im Kampf nicht benutzt werden.",
       "NotReachableShort": "Im Kampf nicht erreichbar",
       "NoAttunement": "Kein freier Einstimmungsplatz ({max}) – {item} wird ohne Einstimmung angelegt.",
-      "NotInventory": "{item} ist kein Gegenstand aus dem Inventar."
+      "NotInventory": "{item} ist kein Gegenstand aus dem Inventar.",
+      "NoStowTarget": "Kein ausgerüsteter Behälter vorhanden. Hänge zuerst einen Behälter an einen Behälter-Slot.",
+      "ContainerFull": "In den ausgerüsteten Behältern ist nicht genug Platz – {count} Gegenstand/Gegenstände bleiben unter „Nicht verstaut“."
     },
     "Info": {
       "AutoFilled": "Ausgerüstete Gegenstände wurden einsortiert.",
       "Stowed": "Weggelegt: {items}",
+      "StowedAll": "In Behälter verstaut: {count}",
       "Repaired": "Behälter repariert, die ineinander steckten: {items} – sie liegen jetzt unter „Nicht verstaut“."
     },
     "Editor": {
@@ -205,6 +210,10 @@
       "AutoContainers": {
         "Name": "Zauberstab bindet Behälter an",
         "Hint": "Ist das an, füllt der Zauberstab-Knopf auch freie Behälter-Slots (Rucksack, Köcher, Beutel …). Aus: Behälter kommen nur in einen Slot, wenn man sie selbst hineinzieht."
+      },
+      "UnstowedMovement": {
+        "Name": "Bewegung bei nicht verstauten Gegenständen halbieren",
+        "Hint": "Solange etwas unter „Nicht verstaut“ liegt (auch ein loser Behälter oder Münzhaufen), werden alle Bewegungsraten der Charaktere nach der normalen Berechnung halbiert. Ausgerüstete Gegenstände und der Inhalt angehängter Behälter zählen nicht."
       },
       "BgPlayers": {
         "Name": "Spieler wählen eigenen Hintergrund",

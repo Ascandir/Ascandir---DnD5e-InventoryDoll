@@ -38,6 +38,8 @@
       "ACShort": "AC",
       "AutoFill": "Sort in equipped items",
       "AutoFillHint": "Put already equipped items into matching slots and attach containers",
+      "StowAll": "Stow unstowed items",
+      "StowAllHint": "Put everything under “Unstowed” into the equipped containers – as far as there is room; the primary container comes first. Identical items are merged inside the container.",
       "Config": "Paperdoll settings"
     },
     "Sets": {
@@ -89,11 +91,14 @@
       "NotReachable": "{item} is packed away and cannot be used in combat.",
       "NotReachableShort": "Not reachable in combat",
       "NoAttunement": "No free attunement slot ({max}) – {item} is equipped without attunement.",
-      "NotInventory": "{item} is not an item from the inventory."
+      "NotInventory": "{item} is not an item from the inventory.",
+      "NoStowTarget": "No equipped container available. Attach a container to a container slot first.",
+      "ContainerFull": "The equipped containers do not have enough room – {count} item(s) remain under “Unstowed”."
     },
     "Info": {
       "AutoFilled": "Equipped items have been sorted in.",
       "Stowed": "Put away: {items}",
+      "StowedAll": "Stowed in containers: {count}",
       "Repaired": "Repaired containers that were inside each other: {items} – they are now unstowed."
     },
     "Editor": {
@@ -205,6 +210,10 @@
       "AutoContainers": {
         "Name": "Magic wand attaches containers",
         "Hint": "If enabled, the magic wand button also fills free container slots (backpack, quiver, pouch …). Off: containers are only attached by dragging them onto a container slot."
+      },
+      "UnstowedMovement": {
+        "Name": "Halve movement while items are unstowed",
+        "Hint": "As long as anything is under “Unstowed” (including a loose container or coin pile), all character movement speeds are halved after the normal calculation. Equipped items and the contents of attached containers do not count."
       },
       "BgPlayers": {
         "Name": "Players choose their own background",
