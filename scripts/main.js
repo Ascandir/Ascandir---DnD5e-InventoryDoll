@@ -2712,15 +2712,31 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("setup", () => {
-  // Geldbörsen-Summe in actor.system.currency (nach allen dnd5e-Berechnungen)
-  const ActorCls = CONFIG.Actor.documentClass;
-  const prep = ActorCls.prototype.prepareDerivedData;
-  ActorCls.prototype.prepareDerivedData = function(...args) {
-    const r = prep.apply(this, args);
-    try { applyPurseTotals(this); } catch ( err ) { console.error(`${ID} | Geldbörse`, err); }
-    try { applyUnstowedMovement(this); } catch ( err ) { console.error(`${ID} | Bewegung`, err); }
-    return r;
+  // Abgeleitete Werte nach der dnd5e-Berechnung anpassen.
+  const patchDerived = (proto, getActor) => {
+    const orig = proto?.prepareDerivedData;
+    if ( typeof orig !== "function" || orig._aidPatched ) return false;
+    const wrapped = function(...args) {
+      const r = orig.apply(this, args);
+      const actor = getActor(this);
+      try { applyPurseTotals(actor); } catch ( err ) { console.error(`${ID} | Geldbörse`, err); }
+      try { applyUnstowedMovement(actor); } catch ( err ) { console.error(`${ID} | Bewegung`, err); }
+      return r;
+    };
+    wrapped._aidPatched = true;
+    proto.prepareDerivedData = wrapped;
+    return true;
   };
+
+  let patchedModel = false;
+  const charModel = CONFIG.Actor?.dataModels?.character ?? globalThis.dnd5e?.dataModels?.actor?.CharacterData;
+  if ( charModel?.prototype ) patchedModel = patchDerived(charModel.prototype, obj => obj.parent ?? obj) || patchedModel;
+
+  // Fallback für andere dnd5e-/Foundry-Strukturen
+  if ( !patchedModel ) {
+    const ActorCls = CONFIG.Actor?.documentClass;
+    if ( ActorCls?.prototype ) patchDerived(ActorCls.prototype, actor => actor);
+  }
 
   // Seitenleiste auf dem Inventar-Reiter einklappen, auf anderen Reitern wie gewohnt.
   const Sheet = globalThis.dnd5e?.applications?.actor?.CharacterActorSheet;
