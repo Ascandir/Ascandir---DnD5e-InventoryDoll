@@ -213,7 +213,7 @@
       },
       "UnstowedMovement": {
         "Name": "Bewegung bei nicht verstauten Gegenständen halbieren",
-        "Hint": "Solange etwas unter „Nicht verstaut“ liegt (auch ein loser Behälter oder Münzhaufen), werden alle Bewegungsraten der Charaktere nach der normalen Berechnung halbiert. Ausgerüstete Gegenstände und der Inhalt angehängter Behälter zählen nicht."
+        "Hint": "Solange etwas unter „Nicht verstaut“ liegt (auch ein loser Behälter oder Münzhaufen), werden alle Bewegungsraten der Charaktere nach der normalen Berechnung halbiert und sie bekommen den Zustand Überlastet (Encumbered) mit Beschreibung. Ausgerüstete Gegenstände und der Inhalt angehängter Behälter zählen nicht."
       },
       "BgPlayers": {
         "Name": "Spieler wählen eigenen Hintergrund",
@@ -251,6 +251,9 @@
     "Attune": {
       "On": "Eingestimmt",
       "Off": "Einstimmung nötig – nicht eingestimmt"
+    },
+    "Condition": {
+      "Unstowed": "Bewegung ist halbiert, weil noch etwas nicht verstaut ist."
     },
     "Colors": {
       "Title": "Symbolfarben der Paperdoll",

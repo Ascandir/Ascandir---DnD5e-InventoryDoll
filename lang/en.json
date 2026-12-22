@@ -213,7 +213,7 @@
       },
       "UnstowedMovement": {
         "Name": "Halve movement while items are unstowed",
-        "Hint": "As long as anything is under “Unstowed” (including a loose container or coin pile), all character movement speeds are halved after the normal calculation. Equipped items and the contents of attached containers do not count."
+        "Hint": "As long as anything is under “Unstowed” (including a loose container or coin pile), all character movement speeds are halved after the normal calculation and characters receive the Encumbered condition with an icon and description. Equipped items and the contents of attached containers do not count."
       },
       "BgPlayers": {
         "Name": "Players choose their own background",
@@ -251,6 +251,9 @@
     "Attune": {
       "On": "Attuned",
       "Off": "Requires attunement – not attuned"
+    },
+    "Condition": {
+      "Unstowed": "Movement is halved because something is still unstowed."
     },
     "Colors": {
       "Title": "Paperdoll icon colours",

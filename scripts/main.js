@@ -826,9 +826,47 @@ function applyUnstowedMovement(actor) {
   if ( "speed" in movement ) movement.speed = Number(speeds.walk) || 0;
 }
 
-function onUnstowedMovementToggle() {
+function unstowedEffectData() {
+  return {
+    name: game.i18n.localize("EFFECT.DND5E.StatusEncumbered"),
+    description: L("Condition.Unstowed"),
+    icon: "fa-solid fa-weight-hanging",
+    statuses: ["encumbered"],
+    showIcon: true,
+    transfer: true,
+    flags: { [ID]: { unstowedCondition: true } }
+  };
+}
+
+const sameStatuses = (a, b) => [...(a ?? [])].sort().join(",") === [...(b ?? [])].sort().join(",");
+
+async function syncUnstowedEffect(actor) {
+  if ( !actor || (actor.type !== "character") ) return;
+  const should = setting("enabled") && setting("unstowedMovement") && canEdit(actor) && unstowedItems(actor).length > 0;
+  const existing = Array.from(actor.effects ?? []).find(effect => effect?.getFlag?.(ID, "unstowedCondition"));
+  if ( !existing ) {
+    if ( should ) await actor.createEmbeddedDocuments("ActiveEffect", [unstowedEffectData()], { aid: true });
+    return;
+  }
+  if ( !should ) {
+    await existing.delete({ aid: true });
+    return;
+  }
+  const data = unstowedEffectData();
+  const changes = {};
+  if ( existing.name !== data.name ) changes.name = data.name;
+  if ( existing.description !== data.description ) changes.description = data.description;
+  if ( existing.icon !== data.icon ) changes.icon = data.icon;
+  if ( existing.showIcon !== true ) changes.showIcon = true;
+  if ( existing.transfer !== true ) changes.transfer = true;
+  if ( !sameStatuses(existing.statuses, data.statuses) ) changes.statuses = data.statuses;
+  if ( Object.keys(changes).length ) await existing.update(changes, { aid: true });
+}
+
+async function onUnstowedMovementToggle() {
   for ( const actor of game.actors ?? [] ) {
     if ( actor.type !== "character" ) continue;
+    try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
     try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
   }
   rerenderSheets();
@@ -2784,12 +2822,16 @@ Hooks.on("renderSettingsConfig", (app, element) => {
   }
 });
 
-Hooks.once("ready", () => {
+Hooks.once("ready", async () => {
   console.log(`${ID} | v${game.modules.get(ID)?.version} geladen`);
   game.modules.get(ID).api = { isReachable, getLayout, getDoll };
   game.socket.on(SOCKET, msg => {
     if ( (msg?.action === "ground") && (msg.gmId === game.user.id) ) groundHandler(msg.payload, msg.userId);
   });
+  for ( const actor of game.actors ?? [] ) {
+    if ( actor.type !== "character" ) continue;
+    try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
+  }
 });
 
 const createTimers = new Map();
@@ -2860,9 +2902,10 @@ Hooks.on("renderCharacterActorSheet", (app, element) => {
 });
 
 // Wird ein Gegenstand anderweitig in einen Behälter gelegt oder abgelegt, Paperdoll aufräumen.
-Hooks.on("updateItem", (item, changes, options, userId) => {
+Hooks.on("updateItem", async (item, changes, options, userId) => {
   if ( (userId !== game.user.id) || options.aid || !(item.parent instanceof Actor) || (item.parent.type !== "character") ) return;
   const actor = item.parent;
+  try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
   if ( !setting("enabled") ) return;
   if ( isUnarmed(item) && (foundry.utils.getProperty(changes, "system.equipped") === false) ) {
     return item.update({ "system.equipped": true }, { aid: true });
