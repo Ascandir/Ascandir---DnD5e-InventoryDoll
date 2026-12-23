@@ -61,7 +61,7 @@ Oder direkt im Charakterbogen: Bogen in den Bearbeiten-Modus schalten, dann oben
 - Slot anklicken → **Slot-Typ** wählen (Kopf, Augen, Hals, Umhang, Rüstung, Kleidung, Handgelenke, Hände, Gürtel, Füße, Ring, Schmuckstück, Fokus, Wundersam), Beschriftung ändern oder Slot entfernen.
 - Anzahl der Behälter-Slots einstellen.
 
-Weitere Einstellungen: Spieler dürfen ausrüsten, Slot-Typen streng prüfen, Getragenes in der Liste ausblenden, Ablegen auf den Boden. Optional halbiert der SL alle Bewegungsraten der Charaktere, solange etwas unter „Nicht verstaut“ liegt – auch ein loser Behälter oder Münzhaufen zählt mit. Die Charaktere bekommen dabei zusätzlich den Zustand Überlastet (Encumbered) mit Icon und Beschreibung.
+Weitere Einstellungen: Spieler dürfen ausrüsten, Slot-Typen streng prüfen, Getragenes in der Liste ausblenden, Ablegen auf den Boden. Optional halbiert der SL alle Bewegungsraten der Charaktere, solange etwas unter „Nicht verstaut“ liegt – auch ein loser Behälter oder Münzhaufen zählt mit. Die Halbierung kommt dabei nur aus dem Encumbered-Effekt, der auf dem Token sichtbar ist.
 
 ### Wie erkennt das Modul den Slot-Typ?
 

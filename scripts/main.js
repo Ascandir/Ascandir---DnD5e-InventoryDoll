@@ -806,26 +806,6 @@ async function stowUnstowed(actor) {
   }
 }
 
-/**
- * Optionale SL-Regel: Solange etwas unter „Nicht verstaut“ liegt, sind alle Bewegungsraten halbiert.
- * Läuft nach der dnd5e-Berechnung (Bedingungen, Erschöpfung, Last) und verändert nur abgeleitete Daten.
- */
-function applyUnstowedMovement(actor) {
-  if ( (actor?.type !== "character") || !setting("unstowedMovement") ) return;
-  if ( !unstowedItems(actor).length ) return;
-  const movement = actor.system?.attributes?.movement;
-  const speeds = movement?.speeds;
-  if ( !speeds || (typeof speeds !== "object") ) return;
-  let max = 0;
-  for ( const type of Object.keys(speeds) ) {
-    const value = Math.max(0, Number(speeds[type]) || 0);
-    speeds[type] = value / 2;
-    max = Math.max(max, speeds[type]);
-  }
-  if ( "max" in movement ) movement.max = max;
-  if ( "speed" in movement ) movement.speed = Number(speeds.walk) || 0;
-}
-
 function unstowedEffectData() {
   return {
     name: game.i18n.localize("EFFECT.DND5E.StatusEncumbered"),
@@ -834,11 +814,19 @@ function unstowedEffectData() {
     statuses: ["encumbered"],
     showIcon: true,
     transfer: true,
+    changes: [
+      {
+        path: "system.attributes.movement.multiplier",
+        value: "0.5",
+        mode: "multiply"
+      }
+    ],
     flags: { [ID]: { unstowedCondition: true } }
   };
 }
 
 const sameStatuses = (a, b) => [...(a ?? [])].sort().join(",") === [...(b ?? [])].sort().join(",");
+const sameChanges = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 
 async function syncUnstowedEffect(actor) {
   if ( !actor || (actor.type !== "character") ) return;
@@ -853,14 +841,15 @@ async function syncUnstowedEffect(actor) {
     return;
   }
   const data = unstowedEffectData();
-  const changes = {};
-  if ( existing.name !== data.name ) changes.name = data.name;
-  if ( existing.description !== data.description ) changes.description = data.description;
-  if ( existing.icon !== data.icon ) changes.icon = data.icon;
-  if ( existing.showIcon !== true ) changes.showIcon = true;
-  if ( existing.transfer !== true ) changes.transfer = true;
-  if ( !sameStatuses(existing.statuses, data.statuses) ) changes.statuses = data.statuses;
-  if ( Object.keys(changes).length ) await existing.update(changes, { aid: true });
+  const updates = {};
+  if ( existing.name !== data.name ) updates.name = data.name;
+  if ( existing.description !== data.description ) updates.description = data.description;
+  if ( existing.icon !== data.icon ) updates.icon = data.icon;
+  if ( existing.showIcon !== true ) updates.showIcon = true;
+  if ( existing.transfer !== true ) updates.transfer = true;
+  if ( !sameStatuses(existing.statuses, data.statuses) ) updates.statuses = data.statuses;
+  if ( !sameChanges(existing.changes, data.changes) ) updates.changes = data.changes;
+  if ( Object.keys(updates).length ) await existing.update(updates, { aid: true });
 }
 
 async function onUnstowedMovementToggle() {
