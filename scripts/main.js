@@ -814,25 +814,40 @@ function conditionIconFor(status) {
   return entry?.img ?? CONFIG.DND5E.conditionTypes?.[status]?.img ?? "";
 }
 
+const showIconAlways = () => foundry.CONST?.ACTIVE_EFFECT_SHOW_ICON?.ALWAYS ?? 2;
+
+function ensureEncumberedConditionType() {
+  if (!CONFIG.DND5E) return;
+  const types = CONFIG.DND5E.conditionTypes ??= {};
+  if (types.encumbered) return;
+  types.encumbered = {
+    name: game.i18n.localize("EFFECT.DND5E.StatusEncumbered"),
+    img: conditionIconFor("encumbered"),
+    pseudo: true,
+    hud: false
+  };
+}
+
 function unstowedEffectData(actor) {
   // Der Encumbered-Status zieht selbst Bewegung ab; der Bonus hebt das auf die reine Halbierung auf.
   const units = actor?.system?.attributes?.movement?.units ?? CONFIG.DND5E?.defaultUnits?.length?.imperial ?? "ft";
   const reduction = CONFIG.DND5E?.encumbrance?.speedReduction?.encumbered ?? {};
   const compensation = Number(reduction[units] ?? reduction.ft ?? 10) * 2;
+  ensureEncumberedConditionType();
   return {
     type: "condition",
     name: game.i18n.localize("EFFECT.DND5E.StatusEncumbered"),
     description: L("Condition.Unstowed"),
     img: conditionIconFor("encumbered"),
     statuses: ["encumbered"],
-    showIcon: 2,
+    showIcon: showIconAlways(),
     transfer: true,
     system: {
       type: "encumbered",
       changes: [
         {
           key: "system.attributes.movement.bonus",
-          value: `+${compensation}`,
+          value: String(compensation),
           type: "add",
           phase: "initial",
           priority: 10
@@ -2763,7 +2778,7 @@ Hooks.once("init", () => {
   reg("newUnequipped", { name: "AID.Settings.NewUnequipped.Name", hint: "AID.Settings.NewUnequipped.Hint", type: Boolean, default: true });
   reg("autoEquip", { name: "AID.Settings.AutoEquip.Name", hint: "AID.Settings.AutoEquip.Hint", type: Boolean, default: true });
   reg("autoContainers", { name: "AID.Settings.AutoContainers.Name", hint: "AID.Settings.AutoContainers.Hint", type: Boolean, default: false });
-  reg("unstowedMovement", { name: "AID.Settings.UnstowedMovement.Name", hint: "AID.Settings.UnstowedMovement.Hint", type: Boolean, default: false, onChange: onUnstowedMovementToggle });
+  reg("unstowedMovement", { name: "AID.Settings.UnstowedMovement.Name", hint: "AID.Settings.UnstowedMovement.Hint", type: Boolean, default: true, scope: "world", onChange: onUnstowedMovementToggle });
   reg("autoAttune", { name: "AID.Settings.Attune.Name", hint: "AID.Settings.Attune.Hint", type: Boolean, default: true });
   reg("emptyHighlight", {
     name: "AID.Settings.Highlight.Name", hint: "AID.Settings.Highlight.Hint", type: String, default: "outline",
@@ -2858,6 +2873,7 @@ Hooks.once("ready", async () => {
   game.socket.on(SOCKET, msg => {
     if ( (msg?.action === "ground") && (msg.gmId === game.user.id) ) groundHandler(msg.payload, msg.userId);
   });
+  ensureEncumberedConditionType();
   for ( const actor of game.actors ?? [] ) {
     if ( actor.type !== "character" ) continue;
     try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
