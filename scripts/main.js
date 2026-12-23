@@ -907,6 +907,7 @@ async function syncUnstowedEffect(actor, { prepare = true } = {}) {
   }
   if ( changed && prepare ) {
     try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
+    try { rerenderSheets(); } catch ( err ) { console.warn(`${ID} | Blatt neu zeichnen`, err); }
   }
 }
 
@@ -2867,6 +2868,14 @@ Hooks.on("renderSettingsConfig", (app, element) => {
   }
 });
 
+function rerenderForUnstowedEffect(effect) {
+  if ( effect?.getFlag?.(ID, "unstowedCondition") ) rerenderSheets();
+}
+
+Hooks.on("createActiveEffect", effect => { try { rerenderForUnstowedEffect(effect); } catch { /* optional */ } });
+Hooks.on("updateActiveEffect", effect => { try { rerenderForUnstowedEffect(effect); } catch { /* optional */ } });
+Hooks.on("deleteActiveEffect", effect => { try { rerenderForUnstowedEffect(effect); } catch { /* optional */ } });
+
 Hooks.once("ready", async () => {
   console.log(`${ID} | v${game.modules.get(ID)?.version} geladen`);
   game.modules.get(ID).api = { isReachable, getLayout, getDoll };
@@ -2928,8 +2937,13 @@ Hooks.on("createItem", (item, options, userId) => {
   freshItems.add(item.id);
   setTimeout(() => freshItems.delete(item.id), 5000);
   const actor = item.parent;
-  if ( (userId === game.user.id) && (actor instanceof Actor) && (actor.type === "character")
-    && setting("enabled") && setting("unstowedMovement") && canEdit(actor) ) {
+  if ( !(actor instanceof Actor) || (actor.type !== "character") ) return;
+  if ( userId !== game.user.id ) {
+    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
+    try { rerenderSheets(); } catch ( err ) { console.warn(`${ID} | Blatt neu zeichnen`, err); }
+    return;
+  }
+  if ( setting("enabled") && setting("unstowedMovement") && canEdit(actor) ) {
     syncUnstowedEffect(actor).catch(err => console.error(`${ID} | Zustand`, err));
   }
   if ( (userId === game.user.id) && !options.aid && item.system?.equipped && !isUnarmed(item) && (actor instanceof Actor)
@@ -2953,8 +2967,14 @@ Hooks.on("renderCharacterActorSheet", (app, element) => {
 
 // Wird ein Gegenstand anderweitig in einen Behälter gelegt oder abgelegt, Paperdoll aufräumen.
 Hooks.on("updateItem", async (item, changes, options, userId) => {
-  if ( (userId !== game.user.id) || options.aid || !(item.parent instanceof Actor) || (item.parent.type !== "character") ) return;
+  if ( !(item.parent instanceof Actor) || (item.parent.type !== "character") ) return;
   const actor = item.parent;
+  if ( userId !== game.user.id ) {
+    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
+    try { rerenderSheets(); } catch ( err ) { console.warn(`${ID} | Blatt neu zeichnen`, err); }
+    return;
+  }
+  if ( options.aid ) return;
   try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
   if ( !setting("enabled") ) return;
   if ( isUnarmed(item) && (foundry.utils.getProperty(changes, "system.equipped") === false) ) {
@@ -2993,4 +3013,16 @@ Hooks.on("updateItem", async (item, changes, options, userId) => {
   const target = item.system.container ? null : primaryContainer(actor, d, item.id);
   const updates = [{ _id: item.id, _aidStow: true, ...(target ? { "system.container": target } : {}) }];
   return commit(actor, { ...dollUpdate(d), ...setsUpdate(sets) }, updates);
+});
+
+Hooks.on("deleteItem", async (item, options, userId) => {
+  if ( !(item.parent instanceof Actor) || (item.parent.type !== "character") ) return;
+  const actor = item.parent;
+  if ( userId !== game.user.id ) {
+    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
+    try { rerenderSheets(); } catch ( err ) { console.warn(`${ID} | Blatt neu zeichnen`, err); }
+    return;
+  }
+  if ( options.aid ) return;
+  try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
 });
