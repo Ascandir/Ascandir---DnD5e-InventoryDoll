@@ -333,6 +333,9 @@ async function commit(actor, flagUpdate, itemUpdates) {
   for ( const id of stowedIds ) {
     try { await mergeIntoStack(actor, id); } catch ( err ) { console.warn(`${ID} | Stapel`, err); }
   }
+  if ( setting("enabled") && setting("unstowedMovement") && canEdit(actor) ) {
+    try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
+  }
   refreshHud(actor);
 }
 
@@ -811,7 +814,11 @@ function conditionIconFor(status) {
   return entry?.img ?? CONFIG.DND5E.conditionTypes?.[status]?.img ?? "";
 }
 
-function unstowedEffectData() {
+function unstowedEffectData(actor) {
+  // Der Encumbered-Status zieht selbst Bewegung ab; der Bonus hebt das auf die reine Halbierung auf.
+  const units = actor?.system?.attributes?.movement?.units ?? CONFIG.DND5E?.defaultUnits?.length?.imperial ?? "ft";
+  const reduction = CONFIG.DND5E?.encumbrance?.speedReduction?.encumbered ?? {};
+  const compensation = Number(reduction[units] ?? reduction.ft ?? 10) * 2;
   return {
     type: "condition",
     name: game.i18n.localize("EFFECT.DND5E.StatusEncumbered"),
@@ -823,6 +830,13 @@ function unstowedEffectData() {
     system: {
       type: "encumbered",
       changes: [
+        {
+          key: "system.attributes.movement.bonus",
+          value: `+${compensation}`,
+          type: "add",
+          phase: "initial",
+          priority: 10
+        },
         {
           key: "system.attributes.movement.multiplier",
           value: "0.5",
@@ -846,37 +860,45 @@ const sortChanges = changes => (changes ?? []).map(normalizeChange).sort((a, b) 
 const sameStatuses = (a, b) => [...(a ?? [])].sort().join(",") === [...(b ?? [])].sort().join(",");
 const sameChanges = (a, b) => JSON.stringify(sortChanges(a)) === JSON.stringify(sortChanges(b));
 
-async function syncUnstowedEffect(actor) {
+async function syncUnstowedEffect(actor, { prepare = true } = {}) {
   if ( !actor || (actor.type !== "character") ) return;
   const should = setting("enabled") && setting("unstowedMovement") && canEdit(actor) && unstowedItems(actor).length > 0;
   const existing = Array.from(actor.effects ?? []).find(effect => effect?.getFlag?.(ID, "unstowedCondition"));
+  let changed = false;
   if ( !existing ) {
-    if ( should ) await actor.createEmbeddedDocuments("ActiveEffect", [unstowedEffectData()], { aid: true });
-    return;
-  }
-  if ( !should ) {
+    if ( should ) {
+      await actor.createEmbeddedDocuments("ActiveEffect", [unstowedEffectData(actor)], { aid: true });
+      changed = true;
+    }
+  } else if ( !should ) {
     await existing.delete({ aid: true });
-    return;
+    changed = true;
+  } else {
+    const data = unstowedEffectData(actor);
+    const updates = {};
+    if ( existing.type !== data.type ) updates.type = data.type;
+    if ( existing.name !== data.name ) updates.name = data.name;
+    if ( existing.description !== data.description ) updates.description = data.description;
+    if ( existing.img !== data.img ) updates.img = data.img;
+    if ( existing.showIcon !== data.showIcon ) updates.showIcon = data.showIcon;
+    if ( existing.transfer !== data.transfer ) updates.transfer = data.transfer;
+    if ( existing.system?.type !== data.system.type ) updates["system.type"] = data.system.type;
+    if ( !sameStatuses(existing.statuses, data.statuses) ) updates.statuses = data.statuses;
+    if ( !sameChanges(existing.system?.changes, data.system.changes) ) updates["system.changes"] = data.system.changes;
+    if ( Object.keys(updates).length ) {
+      await existing.update(updates, { aid: true });
+      changed = true;
+    }
   }
-  const data = unstowedEffectData();
-  const updates = {};
-  if ( existing.type !== data.type ) updates.type = data.type;
-  if ( existing.name !== data.name ) updates.name = data.name;
-  if ( existing.description !== data.description ) updates.description = data.description;
-  if ( existing.img !== data.img ) updates.img = data.img;
-  if ( existing.showIcon !== data.showIcon ) updates.showIcon = data.showIcon;
-  if ( existing.transfer !== data.transfer ) updates.transfer = data.transfer;
-  if ( existing.system?.type !== data.system.type ) updates["system.type"] = data.system.type;
-  if ( !sameStatuses(existing.statuses, data.statuses) ) updates.statuses = data.statuses;
-  if ( !sameChanges(existing.system?.changes, data.system.changes) ) updates["system.changes"] = data.system.changes;
-  if ( Object.keys(updates).length ) await existing.update(updates, { aid: true });
+  if ( changed && prepare ) {
+    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
+  }
 }
 
 async function onUnstowedMovementToggle() {
   for ( const actor of game.actors ?? [] ) {
-    if ( actor.type !== "character" ) continue;
+    if ( actor.type !== "character") continue;
     try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
-    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
   }
   rerenderSheets();
 }
@@ -2767,7 +2789,6 @@ Hooks.once("setup", () => {
       const r = orig.apply(this, args);
       const actor = getActor(this);
       try { applyPurseTotals(actor); } catch ( err ) { console.error(`${ID} | Geldbörse`, err); }
-      try { applyUnstowedMovement(actor); } catch ( err ) { console.error(`${ID} | Bewegung`, err); }
       return r;
     };
     wrapped._aidPatched = true;
@@ -2890,13 +2911,17 @@ Hooks.on("preCreateItem", (item, data, options, userId) => {
 Hooks.on("createItem", (item, options, userId) => {
   freshItems.add(item.id);
   setTimeout(() => freshItems.delete(item.id), 5000);
-  if ( (userId === game.user.id) && !options.aid && item.system?.equipped && !isUnarmed(item) && (item.parent instanceof Actor)
-    && (item.parent.type === "character") && setting("enabled") && setting("newUnequipped") ) {
+  const actor = item.parent;
+  if ( (userId === game.user.id) && (actor instanceof Actor) && (actor.type === "character")
+    && setting("enabled") && setting("unstowedMovement") && canEdit(actor) ) {
+    syncUnstowedEffect(actor).catch(err => console.error(`${ID} | Zustand`, err));
+  }
+  if ( (userId === game.user.id) && !options.aid && item.system?.equipped && !isUnarmed(item) && (actor instanceof Actor)
+    && (actor.type === "character") && setting("enabled") && setting("newUnequipped") ) {
     debug("Neu angelegt und ausgerüstet → wird abgerüstet:", item.name);
     item.update({ "system.equipped": false }, { aid: true });
   }
   if ( (userId !== game.user.id) || options.aid || !isCoinPile(item) ) return;
-  const actor = item.parent;
   if ( !(actor instanceof Actor) || (actor.type !== "character") || !setting("enabled") ) return;
   if ( purseActive() && !pursesOf(actor).length ) return;
   absorbCoinPile(actor, item, { quiet: true });
