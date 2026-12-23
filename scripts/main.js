@@ -806,27 +806,45 @@ async function stowUnstowed(actor) {
   }
 }
 
+function conditionIconFor(status) {
+  const entry = CONFIG.statusEffects?.[status] ?? Array.from(CONFIG.statusEffects ?? []).find(s => s?.id === status);
+  return entry?.img ?? CONFIG.DND5E.conditionTypes?.[status]?.img ?? "";
+}
+
 function unstowedEffectData() {
   return {
+    type: "condition",
     name: game.i18n.localize("EFFECT.DND5E.StatusEncumbered"),
     description: L("Condition.Unstowed"),
-    icon: "fa-solid fa-weight-hanging",
+    img: conditionIconFor("encumbered"),
     statuses: ["encumbered"],
-    showIcon: true,
+    showIcon: 2,
     transfer: true,
-    changes: [
-      {
-        path: "system.attributes.movement.multiplier",
-        value: "0.5",
-        mode: "multiply"
-      }
-    ],
+    system: {
+      type: "encumbered",
+      changes: [
+        {
+          key: "system.attributes.movement.multiplier",
+          value: "0.5",
+          type: "multiply",
+          phase: "initial",
+          priority: 10
+        }
+      ]
+    },
     flags: { [ID]: { unstowedCondition: true } }
   };
 }
 
+const normalizeChange = change => ({
+  key: change.key,
+  value: String(change.value),
+  type: change.type
+});
+
+const sortChanges = changes => (changes ?? []).map(normalizeChange).sort((a, b) => `${a.key}|${a.type}|${a.value}`.localeCompare(`${b.key}|${b.type}|${b.value}`));
 const sameStatuses = (a, b) => [...(a ?? [])].sort().join(",") === [...(b ?? [])].sort().join(",");
-const sameChanges = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
+const sameChanges = (a, b) => JSON.stringify(sortChanges(a)) === JSON.stringify(sortChanges(b));
 
 async function syncUnstowedEffect(actor) {
   if ( !actor || (actor.type !== "character") ) return;
@@ -842,13 +860,15 @@ async function syncUnstowedEffect(actor) {
   }
   const data = unstowedEffectData();
   const updates = {};
+  if ( existing.type !== data.type ) updates.type = data.type;
   if ( existing.name !== data.name ) updates.name = data.name;
   if ( existing.description !== data.description ) updates.description = data.description;
-  if ( existing.icon !== data.icon ) updates.icon = data.icon;
-  if ( existing.showIcon !== true ) updates.showIcon = true;
-  if ( existing.transfer !== true ) updates.transfer = true;
+  if ( existing.img !== data.img ) updates.img = data.img;
+  if ( existing.showIcon !== data.showIcon ) updates.showIcon = data.showIcon;
+  if ( existing.transfer !== data.transfer ) updates.transfer = data.transfer;
+  if ( existing.system?.type !== data.system.type ) updates["system.type"] = data.system.type;
   if ( !sameStatuses(existing.statuses, data.statuses) ) updates.statuses = data.statuses;
-  if ( !sameChanges(existing.changes, data.changes) ) updates.changes = data.changes;
+  if ( !sameChanges(existing.system?.changes, data.system.changes) ) updates["system.changes"] = data.system.changes;
   if ( Object.keys(updates).length ) await existing.update(updates, { aid: true });
 }
 
