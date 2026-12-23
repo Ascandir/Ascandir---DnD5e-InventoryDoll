@@ -333,9 +333,6 @@ async function commit(actor, flagUpdate, itemUpdates) {
   for ( const id of stowedIds ) {
     try { await mergeIntoStack(actor, id); } catch ( err ) { console.warn(`${ID} | Stapel`, err); }
   }
-  if ( setting("enabled") && setting("unstowedMovement") && canEdit(actor) ) {
-    try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
-  }
   refreshHud(actor);
 }
 
@@ -809,116 +806,60 @@ async function stowUnstowed(actor) {
   }
 }
 
-function conditionIconFor(status) {
-  const entry = CONFIG.statusEffects?.[status] ?? Array.from(CONFIG.statusEffects ?? []).find(s => s?.id === status);
-  return entry?.img ?? CONFIG.DND5E.conditionTypes?.[status]?.img ?? "";
-}
+/* -------------------------------------------- */
+/*  Zustand „Nicht verstaut“ (halbe Bewegung)   */
+/* -------------------------------------------- */
 
-const showIconAlways = () => foundry.CONST?.ACTIVE_EFFECT_SHOW_ICON?.ALWAYS ?? 2;
+const UNSTOWED_STATUS = "aidUnstowed";
 
-function ensureEncumberedConditionType() {
-  if (!CONFIG.DND5E) return;
-  const types = CONFIG.DND5E.conditionTypes ??= {};
-  if (types.encumbered) return;
-  types.encumbered = {
-    name: game.i18n.localize("EFFECT.DND5E.StatusEncumbered"),
-    img: conditionIconFor("encumbered"),
-    pseudo: true,
+/** Zustand bei dnd5e anmelden: eigenes Symbol am Token, dnd5e halbiert dafür selbst die Bewegung. */
+function registerUnstowedStatus() {
+  if ( !CONFIG.DND5E ) return;
+  CONFIG.DND5E.statusEffects[UNSTOWED_STATUS] = {
+    name: "AID.Condition.Name",
+    img: "systems/dnd5e/icons/svg/statuses/encumbered.svg",
+    description: "AID.Condition.Unstowed",
     hud: false
   };
+  CONFIG.DND5E.conditionEffects?.halfMovement?.add(UNSTOWED_STATUS);
 }
 
-function unstowedEffectData(actor) {
-  // Der Encumbered-Status zieht selbst Bewegung ab; der Bonus hebt das auf die reine Halbierung auf.
-  const units = actor?.system?.attributes?.movement?.units ?? CONFIG.DND5E?.defaultUnits?.length?.imperial ?? "ft";
-  const reduction = CONFIG.DND5E?.encumbrance?.speedReduction?.encumbered ?? {};
-  const compensation = Number(reduction[units] ?? reduction.ft ?? 10) * 2;
-  ensureEncumberedConditionType();
-  return {
-    type: "condition",
-    name: game.i18n.localize("EFFECT.DND5E.StatusEncumbered"),
-    description: L("Condition.Unstowed"),
-    img: conditionIconFor("encumbered"),
-    statuses: ["encumbered"],
-    showIcon: showIconAlways(),
-    transfer: true,
-    system: {
-      type: "encumbered",
-      changes: [
-        {
-          key: "system.attributes.movement.bonus",
-          value: String(compensation),
-          type: "add",
-          phase: "initial",
-          priority: 10
-        },
-        {
-          key: "system.attributes.movement.multiplier",
-          value: "0.5",
-          type: "multiply",
-          phase: "initial",
-          priority: 10
-        }
-      ]
-    },
-    flags: { [ID]: { unstowedCondition: true } }
-  };
+/** Wer schreibt den Zustand? Der aktive SL – ist keiner da, der erste aktive Besitzer. */
+function responsibleFor(actor) {
+  const gm = game.users.activeGM;
+  if ( gm ) return gm.isSelf;
+  const owner = game.users.filter(u => u.active && !u.isGM && actor.testUserPermission(u, "OWNER"))
+    .sort((a, b) => a.id.localeCompare(b.id))[0];
+  return !!owner?.isSelf;
 }
 
-const normalizeChange = change => ({
-  key: change.key,
-  value: String(change.value),
-  type: change.type
-});
-
-const sortChanges = changes => (changes ?? []).map(normalizeChange).sort((a, b) => `${a.key}|${a.type}|${a.value}`.localeCompare(`${b.key}|${b.type}|${b.value}`));
-const sameStatuses = (a, b) => [...(a ?? [])].sort().join(",") === [...(b ?? [])].sort().join(",");
-const sameChanges = (a, b) => JSON.stringify(sortChanges(a)) === JSON.stringify(sortChanges(b));
-
-async function syncUnstowedEffect(actor, { prepare = true } = {}) {
-  if ( !actor || (actor.type !== "character") ) return;
-  const should = setting("enabled") && setting("unstowedMovement") && canEdit(actor) && unstowedItems(actor).length > 0;
-  const existing = Array.from(actor.effects ?? []).find(effect => effect?.getFlag?.(ID, "unstowedCondition"));
-  let changed = false;
-  if ( !existing ) {
-    if ( should ) {
-      await actor.createEmbeddedDocuments("ActiveEffect", [unstowedEffectData(actor)], { aid: true });
-      changed = true;
-    }
-  } else if ( !should ) {
-    await existing.delete({ aid: true });
-    changed = true;
-  } else {
-    const data = unstowedEffectData(actor);
-    const updates = {};
-    if ( existing.type !== data.type ) updates.type = data.type;
-    if ( existing.name !== data.name ) updates.name = data.name;
-    if ( existing.description !== data.description ) updates.description = data.description;
-    if ( existing.img !== data.img ) updates.img = data.img;
-    if ( existing.showIcon !== data.showIcon ) updates.showIcon = data.showIcon;
-    if ( existing.transfer !== data.transfer ) updates.transfer = data.transfer;
-    if ( existing.system?.type !== data.system.type ) updates["system.type"] = data.system.type;
-    if ( !sameStatuses(existing.statuses, data.statuses) ) updates.statuses = data.statuses;
-    if ( !sameChanges(existing.system?.changes, data.system.changes) ) updates["system.changes"] = data.system.changes;
-    if ( Object.keys(updates).length ) {
-      await existing.update(updates, { aid: true });
-      changed = true;
-    }
-  }
-  if ( changed && prepare ) {
-    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
-    try { rerenderSheets(); } catch ( err ) { console.warn(`${ID} | Blatt neu zeichnen`, err); }
-  }
+const unstowedTimers = new Map();
+/** Zustand kurz nach einer Änderung abgleichen (mehrere Änderungen auf einmal = ein Abgleich). */
+function scheduleUnstowed(actor) {
+  if ( !(actor instanceof Actor) || (actor.type !== "character") || !game.ready ) return;
+  if ( !responsibleFor(actor) ) return;
+  clearTimeout(unstowedTimers.get(actor.id));
+  unstowedTimers.set(actor.id, setTimeout(() => {
+    unstowedTimers.delete(actor.id);
+    syncUnstowedEffect(actor).catch(err => console.error(`${ID} | Zustand „Nicht verstaut“`, err));
+  }, 250));
 }
 
-async function onUnstowedMovementToggle() {
-  for ( const actor of game.actors ?? [] ) {
-    if ( actor.type !== "character") continue;
-    try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
-  }
-  rerenderSheets();
+async function syncUnstowedEffect(actor) {
+  if ( !actor || (actor.type !== "character") || !game.actors.has(actor.id) ) return;
+  // Alte Effekte aus 0.2.49–0.2.56 entfernen
+  const old = actor.effects.filter(e => e.getFlag(ID, "unstowedCondition")).map(e => e.id);
+  if ( old.length ) await actor.deleteEmbeddedDocuments("ActiveEffect", old, { aid: true });
+  const should = !!(setting("enabled") && setting("unstowedMovement") && unstowedItems(actor).length);
+  const has = actor.effects.some(e => e.statuses?.has(UNSTOWED_STATUS));
+  if ( should === has ) return;
+  debug(`Zustand „Nicht verstaut“ ${should ? "an" : "aus"}:`, actor.name);
+  await actor.toggleStatusEffect(UNSTOWED_STATUS, { active: should });
 }
 
+function syncAllUnstowed() {
+  for ( const actor of game.actors ) if ( actor.type === "character" ) scheduleUnstowed(actor);
+}
 
 /**
  * Wird ein Gegenstand außerhalb der Paperdoll ausgerüstet (z. B. Schild-Symbol in der Liste),
@@ -2756,6 +2697,7 @@ function rerenderSheets() {
 }
 
 Hooks.once("init", () => {
+  try { registerUnstowedStatus(); } catch ( err ) { console.error(`${ID} | Zustand registrieren`, err); }
   const reg = (key, data) => game.settings.register(ID, key, { scope: "world", ...data, config: false });
   game.settings.register(ID, "layout", { scope: "world", config: false, type: Object, default: DEFAULT_LAYOUT, onChange: rerenderSheets });
   game.settings.registerMenu(ID, "gmSettings", {
@@ -2772,14 +2714,14 @@ Hooks.once("init", () => {
   });
   game.settings.register(ID, "collapseState", { scope: "client", config: false, type: Object, default: {} });
   game.settings.register(ID, "iconColorDefault", { scope: "client", config: false, type: String, default: "#fff4d6", onChange: rerenderSheets });
-  reg("enabled", { name: "AID.Settings.Enabled.Name", hint: "AID.Settings.Enabled.Hint", type: Boolean, default: true, onChange: rerenderSheets });
+  reg("enabled", { name: "AID.Settings.Enabled.Name", hint: "AID.Settings.Enabled.Hint", type: Boolean, default: true, onChange: () => { rerenderSheets(); syncAllUnstowed(); } });
   reg("hideSidebar", { name: "AID.Settings.HideSidebar.Name", hint: "AID.Settings.HideSidebar.Hint", type: Boolean, default: true, onChange: rerenderSheets });
   reg("playersEquip", { name: "AID.Settings.PlayersEquip.Name", hint: "AID.Settings.PlayersEquip.Hint", type: Boolean, default: true, onChange: rerenderSheets });
   reg("strictSlots", { name: "AID.Settings.Strict.Name", hint: "AID.Settings.Strict.Hint", type: Boolean, default: true });
   reg("newUnequipped", { name: "AID.Settings.NewUnequipped.Name", hint: "AID.Settings.NewUnequipped.Hint", type: Boolean, default: true });
   reg("autoEquip", { name: "AID.Settings.AutoEquip.Name", hint: "AID.Settings.AutoEquip.Hint", type: Boolean, default: true });
   reg("autoContainers", { name: "AID.Settings.AutoContainers.Name", hint: "AID.Settings.AutoContainers.Hint", type: Boolean, default: false });
-  reg("unstowedMovement", { name: "AID.Settings.UnstowedMovement.Name", hint: "AID.Settings.UnstowedMovement.Hint", type: Boolean, default: true, scope: "world", onChange: onUnstowedMovementToggle });
+  reg("unstowedMovement", { name: "AID.Settings.UnstowedMovement.Name", hint: "AID.Settings.UnstowedMovement.Hint", type: Boolean, default: false, onChange: () => syncAllUnstowed() });
   reg("autoAttune", { name: "AID.Settings.Attune.Name", hint: "AID.Settings.Attune.Hint", type: Boolean, default: true });
   reg("emptyHighlight", {
     name: "AID.Settings.Highlight.Name", hint: "AID.Settings.Highlight.Hint", type: String, default: "outline",
@@ -2797,30 +2739,17 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("setup", () => {
-  // Abgeleitete Werte nach der dnd5e-Berechnung anpassen.
-  const patchDerived = (proto, getActor) => {
-    const orig = proto?.prepareDerivedData;
-    if ( typeof orig !== "function" || orig._aidPatched ) return false;
-    const wrapped = function(...args) {
-      const r = orig.apply(this, args);
-      const actor = getActor(this);
-      try { applyPurseTotals(actor); } catch ( err ) { console.error(`${ID} | Geldbörse`, err); }
-      return r;
-    };
-    wrapped._aidPatched = true;
-    proto.prepareDerivedData = wrapped;
-    return true;
+  // Geldbörsen-Summe in actor.system.currency (nach allen dnd5e-Berechnungen)
+  const ActorCls = CONFIG.Actor.documentClass;
+  const prep = ActorCls.prototype.prepareDerivedData;
+  ActorCls.prototype.prepareDerivedData = function(...args) {
+    const r = prep.apply(this, args);
+    try { applyPurseTotals(this); } catch ( err ) { console.error(`${ID} | Geldbörse`, err); }
+    return r;
   };
-
-  let patchedModel = false;
-  const charModel = CONFIG.Actor?.dataModels?.character ?? globalThis.dnd5e?.dataModels?.actor?.CharacterData;
-  if ( charModel?.prototype ) patchedModel = patchDerived(charModel.prototype, obj => obj.parent ?? obj) || patchedModel;
-
-  // Fallback für andere dnd5e-/Foundry-Strukturen
-  if ( !patchedModel ) {
-    const ActorCls = CONFIG.Actor?.documentClass;
-    if ( ActorCls?.prototype ) patchDerived(ActorCls.prototype, actor => actor);
-  }
+  CONFIG.DND5E.conditionEffects?.halfMovement?.add(UNSTOWED_STATUS);
+  const st = CONFIG.statusEffects?.[UNSTOWED_STATUS];
+  if ( st?.description ) st.description = game.i18n.localize(st.description);
 
   // Seitenleiste auf dem Inventar-Reiter einklappen, auf anderen Reitern wie gewohnt.
   const Sheet = globalThis.dnd5e?.applications?.actor?.CharacterActorSheet;
@@ -2868,25 +2797,19 @@ Hooks.on("renderSettingsConfig", (app, element) => {
   }
 });
 
-function rerenderForUnstowedEffect(effect) {
-  if ( effect?.getFlag?.(ID, "unstowedCondition") ) rerenderSheets();
-}
-
-Hooks.on("createActiveEffect", effect => { try { rerenderForUnstowedEffect(effect); } catch { /* optional */ } });
-Hooks.on("updateActiveEffect", effect => { try { rerenderForUnstowedEffect(effect); } catch { /* optional */ } });
-Hooks.on("deleteActiveEffect", effect => { try { rerenderForUnstowedEffect(effect); } catch { /* optional */ } });
-
-Hooks.once("ready", async () => {
+Hooks.once("ready", () => {
   console.log(`${ID} | v${game.modules.get(ID)?.version} geladen`);
   game.modules.get(ID).api = { isReachable, getLayout, getDoll };
   game.socket.on(SOCKET, msg => {
     if ( (msg?.action === "ground") && (msg.gmId === game.user.id) ) groundHandler(msg.payload, msg.userId);
   });
-  ensureEncumberedConditionType();
-  for ( const actor of game.actors ?? [] ) {
-    if ( actor.type !== "character" ) continue;
-    try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
-  }
+  syncAllUnstowed();
+});
+
+// Zustand „Nicht verstaut“: bei jeder Änderung am Inventar neu prüfen
+Hooks.on("deleteItem", item => scheduleUnstowed(item.parent));
+Hooks.on("updateActor", (actor, changes) => {
+  if ( foundry.utils.hasProperty(changes, `flags.${ID}`) || foundry.utils.hasProperty(changes, "flags.ascandir-combat-hud") ) scheduleUnstowed(actor);
 });
 
 const createTimers = new Map();
@@ -2937,15 +2860,8 @@ Hooks.on("createItem", (item, options, userId) => {
   freshItems.add(item.id);
   setTimeout(() => freshItems.delete(item.id), 5000);
   const actor = item.parent;
+  scheduleUnstowed(actor);
   if ( !(actor instanceof Actor) || (actor.type !== "character") ) return;
-  if ( userId !== game.user.id ) {
-    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
-    try { rerenderSheets(); } catch ( err ) { console.warn(`${ID} | Blatt neu zeichnen`, err); }
-    return;
-  }
-  if ( setting("enabled") && setting("unstowedMovement") && canEdit(actor) ) {
-    syncUnstowedEffect(actor).catch(err => console.error(`${ID} | Zustand`, err));
-  }
   if ( (userId === game.user.id) && !options.aid && item.system?.equipped && !isUnarmed(item) && (actor instanceof Actor)
     && (actor.type === "character") && setting("enabled") && setting("newUnequipped") ) {
     debug("Neu angelegt und ausgerüstet → wird abgerüstet:", item.name);
@@ -2966,16 +2882,10 @@ Hooks.on("renderCharacterActorSheet", (app, element) => {
 });
 
 // Wird ein Gegenstand anderweitig in einen Behälter gelegt oder abgelegt, Paperdoll aufräumen.
-Hooks.on("updateItem", async (item, changes, options, userId) => {
-  if ( !(item.parent instanceof Actor) || (item.parent.type !== "character") ) return;
+Hooks.on("updateItem", (item, changes, options, userId) => {
+  scheduleUnstowed(item.parent);
+  if ( (userId !== game.user.id) || options.aid || !(item.parent instanceof Actor) || (item.parent.type !== "character") ) return;
   const actor = item.parent;
-  if ( userId !== game.user.id ) {
-    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
-    try { rerenderSheets(); } catch ( err ) { console.warn(`${ID} | Blatt neu zeichnen`, err); }
-    return;
-  }
-  if ( options.aid ) return;
-  try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
   if ( !setting("enabled") ) return;
   if ( isUnarmed(item) && (foundry.utils.getProperty(changes, "system.equipped") === false) ) {
     return item.update({ "system.equipped": true }, { aid: true });
@@ -3015,14 +2925,3 @@ Hooks.on("updateItem", async (item, changes, options, userId) => {
   return commit(actor, { ...dollUpdate(d), ...setsUpdate(sets) }, updates);
 });
 
-Hooks.on("deleteItem", async (item, options, userId) => {
-  if ( !(item.parent instanceof Actor) || (item.parent.type !== "character") ) return;
-  const actor = item.parent;
-  if ( userId !== game.user.id ) {
-    try { actor.prepareData(); } catch ( err ) { console.warn(`${ID} | Bewegung neu berechnen`, err); }
-    try { rerenderSheets(); } catch ( err ) { console.warn(`${ID} | Blatt neu zeichnen`, err); }
-    return;
-  }
-  if ( options.aid ) return;
-  try { await syncUnstowedEffect(actor); } catch ( err ) { console.error(`${ID} | Zustand`, err); }
-});

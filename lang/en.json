@@ -212,8 +212,8 @@
         "Hint": "If enabled, the magic wand button also fills free container slots (backpack, quiver, pouch …). Off: containers are only attached by dragging them onto a container slot."
       },
       "UnstowedMovement": {
-        "Name": "Halve movement while items are unstowed",
-        "Hint": "As long as anything is under “Unstowed” (including a loose container or coin pile), all character movement speeds are halved after the normal calculation and characters receive the Encumbered condition with an icon and description. Equipped items and the contents of attached containers do not count."
+        "Name": "Half movement with unstowed items",
+        "Hint": "If a character has anything under “Unstowed” (including a loose container or coin pile), they get the “Unstowed” condition with an icon on the token and their movement is halved. Once everything is stowed or equipped, the condition disappears on its own."
       },
       "BgPlayers": {
         "Name": "Players choose their own background",
@@ -253,7 +253,8 @@
       "Off": "Requires attunement – not attuned"
     },
     "Condition": {
-      "Unstowed": "Movement is halved because something is still unstowed."
+      "Unstowed": "Half movement: something is still lying under “Unstowed”. Put it into a container or equip it and the condition goes away.",
+      "Name": "Unstowed"
     },
     "Colors": {
       "Title": "Paperdoll icon colours",

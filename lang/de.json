@@ -212,8 +212,8 @@
         "Hint": "Ist das an, füllt der Zauberstab-Knopf auch freie Behälter-Slots (Rucksack, Köcher, Beutel …). Aus: Behälter kommen nur in einen Slot, wenn man sie selbst hineinzieht."
       },
       "UnstowedMovement": {
-        "Name": "Bewegung bei nicht verstauten Gegenständen halbieren",
-        "Hint": "Solange etwas unter „Nicht verstaut“ liegt (auch ein loser Behälter oder Münzhaufen), werden alle Bewegungsraten der Charaktere nach der normalen Berechnung halbiert und sie bekommen den Zustand Überlastet (Encumbered) mit Beschreibung. Ausgerüstete Gegenstände und der Inhalt angehängter Behälter zählen nicht."
+        "Name": "Halbe Bewegung bei nicht verstauten Gegenständen",
+        "Hint": "Liegt bei einem Charakter etwas unter „Nicht verstaut“ (auch ein loser Behälter oder Münzhaufen), bekommt er den Zustand „Nicht verstaut“ mit Symbol am Token, und seine Bewegung wird halbiert. Sobald alles verstaut oder ausgerüstet ist, verschwindet der Zustand von selbst."
       },
       "BgPlayers": {
         "Name": "Spieler wählen eigenen Hintergrund",
@@ -253,7 +253,8 @@
       "Off": "Einstimmung nötig – nicht eingestimmt"
     },
     "Condition": {
-      "Unstowed": "Bewegung ist halbiert, weil noch etwas nicht verstaut ist."
+      "Unstowed": "Halbe Bewegung: Es liegt noch etwas unter „Nicht verstaut“. Verstaue es in einem Behälter oder rüste es aus, dann verschwindet der Zustand.",
+      "Name": "Nicht verstaut"
     },
     "Colors": {
       "Title": "Symbolfarben der Paperdoll",

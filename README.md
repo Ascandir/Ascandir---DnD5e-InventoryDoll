@@ -61,7 +61,7 @@ Oder direkt im Charakterbogen: Bogen in den Bearbeiten-Modus schalten, dann oben
 - Slot anklicken → **Slot-Typ** wählen (Kopf, Augen, Hals, Umhang, Rüstung, Kleidung, Handgelenke, Hände, Gürtel, Füße, Ring, Schmuckstück, Fokus, Wundersam), Beschriftung ändern oder Slot entfernen.
 - Anzahl der Behälter-Slots einstellen.
 
-Weitere Einstellungen: Spieler dürfen ausrüsten, Slot-Typen streng prüfen, Getragenes in der Liste ausblenden, Ablegen auf den Boden. Standardmäßig halbiert der SL alle Bewegungsraten der Charaktere, solange etwas unter „Nicht verstaut“ liegt – auch ein loser Behälter oder Münzhaufen zählt mit. Die Halbierung kommt dabei nur aus dem Encumbered-ActiveEffect, der als Zustand angezeigt wird. Der Check läuft sofort beim Anlegen, Verschieben oder Löschen eines Gegenstands, ohne die ganze Welt neu zu laden.
+Weitere Einstellungen: Spieler dürfen ausrüsten, Slot-Typen streng prüfen, Getragenes in der Liste ausblenden, Ablegen auf den Boden. **Halbe Bewegung bei nicht verstauten Gegenständen** (SL-Einstellung, standardmäßig aus): Liegt bei einem Charakter etwas unter „Nicht verstaut“ – auch ein loser Behälter oder Münzhaufen –, bekommt er den Zustand „Nicht verstaut“ mit Symbol am Token und dnd5e halbiert seine Bewegung. Sobald alles verstaut oder ausgerüstet ist, verschwindet der Zustand von selbst; kommt etwas Neues dazu (Looten, aus der Tasche nehmen), ist er sofort wieder da.
 
 ### Wie erkennt das Modul den Slot-Typ?
 
