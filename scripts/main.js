@@ -1457,6 +1457,30 @@ function renderRow(app, item, editable) {
   }
 }
 
+/** Aufgeklappte Beschreibungen (pro Gegenstand, bleibt beim Neuzeichnen erhalten). */
+const expandedRows = new Set();
+
+async function fillSummary(row, item) {
+  const box = row.querySelector(":scope > .item-description > .wrapper");
+  if ( !box ) return;
+  const context = await item.getChatData({ secrets: item.isOwner });
+  const html = await foundry.applications.handlebars.renderTemplate("systems/dnd5e/templates/items/parts/item-summary.hbs", context);
+  box.innerHTML = html;
+}
+
+async function toggleRowExpand(row, item) {
+  const icon = row.querySelector("[data-aid-act=expand] > i");
+  const open = !expandedRows.has(item.uuid);
+  if ( open ) {
+    expandedRows.add(item.uuid);
+    try { await fillSummary(row, item); } catch ( err ) { console.error(`${ID} | Beschreibung`, err); }
+    await new Promise(r => requestAnimationFrame(r));
+  } else expandedRows.delete(item.uuid);
+  row.classList.toggle("collapsed", !open);
+  icon?.classList.toggle("fa-compress", open);
+  icon?.classList.toggle("fa-expand", !open);
+}
+
 function renderRowUnsafe(app, item, editable) {
   const qty = item.system.quantity ?? 1;
   const weight = item.system.totalWeight ?? ((item.system.weight?.value ?? 0) * qty);
@@ -1468,7 +1492,18 @@ function renderRowUnsafe(app, item, editable) {
   const qtyCell = editable
     ? `<a class="aid-adj" data-aid-act="dec" aria-label="−"><i class="fa-solid fa-minus" inert></i></a><span>${qty}</span><a class="aid-adj" data-aid-act="inc" aria-label="+"><i class="fa-solid fa-plus" inert></i></a>`
     : `<span>${qty}</span>`;
-  return `<li class="item aid-row" data-item-id="${item.id}" data-uuid="${esc(item.uuid)}" data-aid-item="${item.id}" draggable="true">
+  const own = app.actor.isOwner;
+  const btn = (act, icon, label, cls = "") => `<button type="button" class="unbutton item-control aid-ictl ${cls}" data-aid-act="${act}" data-tooltip="${esc(label)}" aria-label="${esc(label)}"><i class="fa-solid ${icon}" inert></i></button>`;
+  const hidden = !game.user.isGM && (item.system.identified === false);
+  const attune = (own && item.system.attunement && !hidden)
+    ? btn("attune", "fa-sun", game.i18n.localize(item.system.attuned ? "DND5E.AttunementAttuned" : (CONFIG.DND5E.attunementTypes[item.system.attunement] ?? "DND5E.Attunement")), item.system.attuned ? "active" : "")
+    : "";
+  const equip = (own && ("equipped" in item.system) && !isUnarmed(item))
+    ? btn("equip", "fa-shield-halved", game.i18n.localize(item.system.equipped ? "DND5E.Equipped" : "DND5E.Unequipped"), item.system.equipped ? "active" : "")
+    : "";
+  const open = expandedRows.has(item.uuid);
+  const expand = btn("expand", open ? "fa-compress" : "fa-expand", game.i18n.localize("DND5E.ToggleDescription"), "always-interactive");
+  return `<li class="item aid-row collapsible ${open ? "" : "collapsed"}" data-item-id="${item.id}" data-uuid="${esc(item.uuid)}" data-aid-item="${item.id}" draggable="true">
       <div class="item-row">
         <div class="item-name aid-name" role="button" data-aid-act="open" ${tipAttrs(item, "LEFT")}>
           ${img(item.img, item.name).replace("<img", "<img class=\"item-image gold-icon\"")}
@@ -1477,8 +1512,9 @@ function renderRowUnsafe(app, item, editable) {
         <div class="aid-col aid-col-weight">${weight ? `<i class="fa-solid fa-weight-hanging" inert></i> ${Math.round(weight * 100) / 100}` : "<span class=\"aid-dim\">–</span>"}</div>
         <div class="aid-col aid-col-qty">${qtyCell}</div>
         <div class="aid-col aid-col-use">${useCell}</div>
-        <div class="aid-col aid-col-ctl"><a class="aid-ctl" data-context-menu aria-label="${esc(L("Row.More"))}"><i class="fa-solid fa-ellipsis-vertical" inert></i></a></div>
+        <div class="aid-col aid-col-ctl">${attune}${equip}${expand}<a class="aid-ctl" data-context-menu aria-label="${esc(L("Row.More"))}"><i class="fa-solid fa-ellipsis-vertical" inert></i></a></div>
       </div>
+      <div class="item-description collapsible-content"><div class="wrapper"></div></div>
     </li>`;
 }
 
@@ -1886,6 +1922,24 @@ function bindContainerWrap(app, actor, wrap, editable) {
       const q = item.system.quantity ?? 0;
       item.update({ "system.quantity": Math.max(0, q + (a.dataset.aidAct === "inc" ? 1 : -1)) });
     }));
+    row.querySelector("[data-aid-act=equip]")?.addEventListener("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if ( !actor.isOwner ) return;
+      item.update({ "system.equipped": !item.system.equipped });
+    });
+    row.querySelector("[data-aid-act=attune]")?.addEventListener("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if ( !actor.isOwner ) return;
+      item.update({ "system.attuned": !item.system.attuned });
+    });
+    row.querySelector("[data-aid-act=expand]")?.addEventListener("click", ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      toggleRowExpand(row, item);
+    });
+    if ( expandedRows.has(item.uuid) ) fillSummary(row, item).catch(err => console.error(`${ID} | Beschreibung`, err));
     const ctl = row.querySelector("[data-context-menu]");
     const CM = globalThis.dnd5e?.applications?.ContextMenu5e;
     if ( ctl && CM?.triggerEvent ) ctl.addEventListener("click", CM.triggerEvent);

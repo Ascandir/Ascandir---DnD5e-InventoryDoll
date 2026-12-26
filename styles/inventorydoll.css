@@ -678,3 +678,28 @@
   font-size: 8px; background: #1b1c20; color: #e08080; border: 1px solid #e08080;
 }
 .aid-header .aid-auto.active { color: #e08080; }
+
+/* 0.2.58: Einstimmen, Ausrüsten, Beschreibung aufklappen */
+.aid-col-ctl { width: 92px; }
+.aid-list .aid-col-ctl { gap: 8px; }
+.aid-list .aid-ictl {
+  display: flex; align-items: center; justify-content: center;
+  width: auto; height: auto; min-height: 0; padding: 0; margin: 0;
+  background: none; border: none; box-shadow: none;
+  font-size: 11px; line-height: 1;
+  color: var(--item-control-color, var(--color-text-secondary));
+  cursor: pointer;
+}
+.aid-list .aid-ictl.always-interactive { color: var(--item-control-interactive-color, var(--color-text-secondary)); }
+.aid-list .aid-ictl.active { color: var(--item-control-active-color, var(--dnd5e-color-gold)); }
+.aid-list .aid-ictl:hover { color: var(--dnd5e-color-gold); }
+.aid-list .aid-row > .item-description { display: grid; transition: grid-template-rows 250ms ease; grid-template-rows: 1fr; }
+.aid-list .aid-row.collapsed > .item-description { grid-template-rows: 0fr; }
+.aid-list .aid-row > .item-description > .wrapper { overflow: hidden; min-height: 0; }
+.aid-list .aid-row > .item-description .item-summary {
+  font-family: var(--dnd5e-font-roboto, sans-serif);
+  font-size: var(--font-size-11, 11px);
+  padding: 1px 8px 8px 26px;
+  background: var(--item-summary-background, rgba(0,0,0,.15));
+}
+.aid-list .aid-row > .item-description .item-summary .item-properties { padding-top: 7px; }
