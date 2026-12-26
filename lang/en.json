@@ -21,7 +21,7 @@
       "eyes": "Goggles, lenses, eyepatches.",
       "neck": "Amulets, necklaces, periapts, medallions, brooches.",
       "shoulders": "Cloaks, capes, mantles.",
-      "armor": "Light, medium, heavy and natural armor (dnd5e armor type).",
+      "armor": "Light, medium, heavy and natural armor (dnd5e armor type), plus robes and vestments worn instead of armor.",
       "clothing": "Clothing, robes, vestments.",
       "wrists": "Bracers, bracelets.",
       "hands": "Gloves, gauntlets.",

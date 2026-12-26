@@ -42,6 +42,9 @@ const SLOT_TYPES = {
   any: []
 };
 
+/** Roben, Gewänder usw. werden statt einer Rüstung getragen – dürfen auch in den Rüstungs-Slot. */
+const ROBE_WORDS = ["robe", "robes", "vestments", "gewand", "gewänder", "kutte", "talar"];
+
 const LAYOUT_VERSION = 2;
 
 /** Feste Elemente (RK, Haupthand mit Set-Auswahl, Nebenhand) – vom SL verschiebbar. */
@@ -195,7 +198,8 @@ function matchesType(item, type) {
   if ( item.type !== "equipment" ) return false;
   const et = equipType(item);
   switch ( type ) {
-    case "armor": return ["light", "medium", "heavy", "natural"].includes(et);
+    case "armor": return ["light", "medium", "heavy", "natural"].includes(et)
+      || (WEARABLE.has(et) && nameHas(item, ROBE_WORDS));
     case "clothing": return (et === "clothing") || (WEARABLE.has(et) && nameHas(item, SLOT_TYPES.clothing));
     case "ring": return (et === "ring") || (WEARABLE.has(et) && nameHas(item, SLOT_TYPES.ring));
     case "trinket": return (et === "trinket") || (WEARABLE.has(et) && nameHas(item, SLOT_TYPES.trinket));
