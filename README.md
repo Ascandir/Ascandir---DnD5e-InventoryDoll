@@ -23,7 +23,7 @@ https://github.com/Ascandir/Ascandir---DnD5e-InventoryDoll/releases/latest/downl
 - **Einstimmung:** Wer einen Gegenstand mit Einstimmungspflicht anlegt, stimmt sich automatisch ein, solange ein Platz frei ist. Wird er von der Paperdoll genommen, endet die Einstimmung. Ein kleines Sonnen-Symbol am Slot zeigt den Zustand (gold = eingestimmt, rot = fehlt).
 - **Behälter-Slots** liegen rechts als einklappbare Leiste über den Behälterlisten. Rucksack & Co. hineinziehen; der erste Slot (★) ist der Primär-Behälter: Alles, was von der Paperdoll abgelegt wird, landet dort.
 - **Köcher:** Liegt Munition in einem angebundenen Behälter, erscheint ein Auswahlfeld. Die gewählte Munition wird bei Fernkampfwaffen als Munition vorausgewählt.
-- **Boden:** Gegenstand auf das Bodenfeld ziehen = neben dem eigenen Token ablegen (braucht *Ascandir - DnD5e Lootplacement* oder *Item Piles*).
+- **Boden:** Gegenstand auf das Bodenfeld ziehen = neben dem eigenen Token ablegen (braucht *DAS · Loot & Trade*; alternativ gehen weiterhin *Ascandir - DnD5e Lootplacement* oder *Item Piles*).
 - **Ausziehen:** Der Hemd-Knopf oben an der Paperdoll zieht alle Ausrüstung der Körper-Slots aus bzw. wieder an – sie bleibt auf der Paperdoll, zählt ausgezogen aber nicht zur Rüstungsklasse. Alt + Klick auf einen Slot zieht nur dieses Teil aus/an. Waffen und Behälter bleiben unverändert.
 - Der Zauberstab-Knopf oben sortiert bereits ausgerüstete Gegenstände automatisch in passende Slots.
 - Der Kisten-Knopf daneben sortiert alles unter **„Nicht verstaut“** in die bereits angebundenen Behälter – Primärbehälter zuerst und nur so weit, wie Platz ist. Gleichnamige Gegenstände werden im Behälter zu einem Stapel zusammengeführt; was nicht mehr passt, bleibt liegen.

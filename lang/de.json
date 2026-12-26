@@ -151,7 +151,7 @@
       },
       "Ground": {
         "Name": "Ablegen auf den Boden erlauben",
-        "Hint": "Braucht Ascandir - DnD5e Lootplacement oder Item Piles."
+        "Hint": "Braucht DAS · Loot & Trade (alternativ Ascandir - DnD5e Lootplacement oder Item Piles)."
       },
       "AutoEquip": {
         "Name": "Ausgerüstetes automatisch auf die Paperdoll",

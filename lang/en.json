@@ -151,7 +151,7 @@
       },
       "Ground": {
         "Name": "Allow dropping on the ground",
-        "Hint": "Needs Ascandir - DnD5e Lootplacement or Item Piles."
+        "Hint": "Needs DAS · Loot & Trade (alternatively Ascandir - DnD5e Lootplacement or Item Piles)."
       },
       "AutoEquip": {
         "Name": "Auto-place equipped items",

@@ -1251,7 +1251,9 @@ function bindPurses(app, actor, root) {
 
 const lootActive = () => !!game.modules.get(LOOT_ID)?.active;
 const pilesActive = () => !!game.modules.get("item-piles")?.active && !!game.itempiles?.API;
-const groundAvailable = () => setting("allowGround") && (lootActive() || pilesActive());
+const DAS_LOOT_ID = "darsh-loot";
+const dasActive = () => !!game.modules.get(DAS_LOOT_ID)?.active && (typeof game.modules.get(DAS_LOOT_ID)?.api?.drop === "function");
+const groundAvailable = () => setting("allowGround") && (dasActive() || lootActive() || pilesActive());
 
 function groundPoint(actor) {
   const token = actor.getActiveTokens(true, false)[0] ?? actor.getActiveTokens()[0];
@@ -1288,6 +1290,14 @@ async function dropToGround(actor, item) {
     const sets = getSets(actor);
     detach(d, sets, item.id);
     await actor.update({ ...dollUpdate(d), ...setsUpdate(sets) });
+  }
+  // DAS · Loot & Trade: legt den Haufen selbst an (fragt den SL im Hintergrund), auch für Spieler.
+  if ( dasActive() ) {
+    try { return await game.modules.get(DAS_LOOT_ID).api.drop(item, point, quantity); }
+    catch ( err ) {
+      console.error(`${ID} | DAS Loot & Trade`, err);
+      return ui.notifications.error(err?.message ?? String(err));
+    }
   }
   if ( game.user.isGM ) return groundHandler(payload, game.user.id);
   const gm = game.users.activeGM;
