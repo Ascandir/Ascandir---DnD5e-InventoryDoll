@@ -223,7 +223,11 @@
         "Name": "Paperdoll background (GM)",
         "Hint": "Background image behind every portrait. Used for everyone – or, if players may choose their own, for everyone who has not picked one."
       },
-      "GMOnlyWarn": "Only the Game Master can change these settings."
+      "GMOnlyWarn": "Only the Game Master can change these settings.",
+      "PlayersForce": {
+        "Name": "Players may force slots with Shift",
+        "Hint": "Players can drag an item onto a slot it would not normally fit while holding Shift; it then counts as that slot type permanently. Off: only the GM may do this."
+      }
     },
     "Purse": {
       "Title": "Purse",

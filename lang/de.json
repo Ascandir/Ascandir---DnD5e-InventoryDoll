@@ -223,7 +223,11 @@
         "Name": "Paperdoll-Hintergrund (SL)",
         "Hint": "Hintergrundbild hinter allen Porträts. Gilt für alle – oder, wenn Spieler selbst wählen dürfen, für alle, die keinen eigenen gesetzt haben."
       },
-      "GMOnlyWarn": "Diese Einstellungen kann nur der Spielleiter ändern."
+      "GMOnlyWarn": "Diese Einstellungen kann nur der Spielleiter ändern.",
+      "PlayersForce": {
+        "Name": "Spieler dürfen Slots per Shift erzwingen",
+        "Hint": "Spieler können einen Gegenstand mit gedrückter Shift-Taste auf einen eigentlich unpassenden Slot ziehen; er gilt danach dauerhaft als dieser Slot-Typ. Aus: Das darf nur der SL."
+      }
     },
     "Purse": {
       "Title": "Geldbörse",

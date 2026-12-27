@@ -427,11 +427,14 @@ function canEdit(actor) {
   return game.user.isGM || setting("playersEquip");
 }
 
+/** Darf dieser Benutzer per Shift einen Gegenstand auf einen unpassenden Slot zwingen? */
+const mayForce = () => game.user.isGM || !!setting("playersForce");
+
 async function equipToSlot(actor, item, slotId, { force = false } = {}) {
   const slot = getLayout().slots.find(s => s.id === slotId);
   if ( !slot ) return;
   if ( !matchesType(item, slot.type) ) {
-    if ( force && game.user.isGM ) await item.setFlag(ID, "slotType", slot.type);
+    if ( force && mayForce() ) await item.setFlag(ID, "slotType", slot.type);
     else if ( setting("strictSlots") ) return ui.notifications.warn(L("Warn.WrongSlot", { item: item.name, slot: slotLabel(slot) }));
   }
   const d = getDoll(actor);
@@ -451,7 +454,7 @@ async function equipToSlot(actor, item, slotId, { force = false } = {}) {
 
 async function assignContainer(actor, item, index, { force = false } = {}) {
   if ( !fitsContainerSlot(item) ) {
-    if ( force && game.user.isGM && inInventory(item) ) await item.setFlag(ID, "slotContainer", true);
+    if ( force && mayForce() && inInventory(item) ) await item.setFlag(ID, "slotContainer", true);
     else return ui.notifications.warn(L("Warn.NotContainer", { item: item.name }));
   }
   const layout = getLayout();
@@ -475,12 +478,7 @@ async function assignContainer(actor, item, index, { force = false } = {}) {
 
 async function assignWeapon(actor, item, set, which) {
   if ( !inInventory(item) ) return ui.notifications.warn(L("Warn.NotInventory", { item: item.name }));
-  // Haupthand: Waffen, Werkzeuge/Instrumente (z. B. Laute oder Violine als Zauberfokus) und Zauberfoki
-  const okMain = (item.type === "weapon") || (item.type === "tool") || isFocus(item);
-  const okOff = okMain || isShield(item);
-  if ( (which === "primary") && !okMain && okOff ) which = "secondary";
-  if ( (which === "secondary") && !okOff ) return ui.notifications.warn(L("Warn.NotWeapon", { item: item.name }));
-  if ( (which === "primary") && !okMain ) return ui.notifications.warn(L("Warn.NotWeapon", { item: item.name }));
+  // In die Hände darf alles aus dem Inventar – zur Not schlägt man eben mit dem Stuhl zu.
   if ( (which === "secondary") && isTwoHanded(item) ) which = "primary";
 
   const d = getDoll(actor);
@@ -619,14 +617,7 @@ async function autoFill(actor, { loose = true, containers = true, quiet = false 
   for ( const item of actor.items ) {
     if ( worn.has(item.id) || !item.system.equipped ) continue;
     if ( !inInventory(item) || isCoinPile(item) ) continue;
-    if ( item.type === "weapon" || isShield(item) ) {
-      const s = data.sets[data.active];
-      if ( item.type === "weapon" && !s.primary ) { s.primary = item.id; worn.add(item.id); }
-      else if ( !s.secondary && !isTwoHanded(actor.items.get(s.primary)) && !isTwoHanded(item) ) { s.secondary = item.id; worn.add(item.id); }
-      else continue;
-      updates.push(equipUpdate(item, true));
-      continue;
-    }
+    if ( item.type === "weapon" || isShield(item) ) continue;   // Hände nur per Ziehen
     const slot = free.find(s => matchesType(item, s.type));
     if ( !slot ) continue;
     free.splice(free.indexOf(slot), 1);
@@ -649,20 +640,6 @@ async function autoFill(actor, { loose = true, containers = true, quiet = false 
     d.slots.push({ s: slot.id, i: item.id });
     worn.add(item.id);
     updates.push(equipUpdate(item, true));
-  }
-  // Waffen: leeres aktives Set mit nicht verstauten Waffen füllen
-  {
-    const s = data.sets[data.active];
-    const loose = actor.itemTypes.weapon.filter(w => !worn.has(w.id) && !w.system.container && autoCandidate(w));
-    if ( !s.primary && loose.length ) {
-      const w = loose.shift();
-      s.primary = w.id; worn.add(w.id); updates.push(equipUpdate(w, true));
-    }
-    if ( !s.secondary && !isTwoHanded(actor.items.get(s.primary)) ) {
-      const off = actor.items.find(i => !worn.has(i.id) && !i.system.container && isShield(i) && autoCandidate(i))
-        ?? loose.find(w => w.system.properties?.has?.("lgt") && !isTwoHanded(w));
-      if ( off ) { s.secondary = off.id; worn.add(off.id); updates.push(equipUpdate(off, true)); }
-    }
   }
   if ( containers && setting("autoContainers") ) {
     // Freie Behälter-Slots füllen: Rucksack zuerst (Primär), dann Köcher, Beutel, Wasserschlauch, Rest.
@@ -875,16 +852,8 @@ async function autoEquip(actor, item) {
   if ( wornIds(actor).has(item.id) ) return;
   if ( item.type === "container" ) return;
 
-  // Waffen und Schilde → aktives Waffenset
-  if ( (item.type === "weapon") || isShield(item) ) {
-    const data = getSets(actor);
-    const s = data.sets[data.active];
-    const main = actor.items.get(s.primary);
-    let which = "primary";
-    if ( isShield(item) ) which = "secondary";
-    else if ( main && !isTwoHanded(main) && !isTwoHanded(item) && !s.secondary ) which = "secondary";
-    return assignWeapon(actor, item, data.active, which);
-  }
+  // Waffen und Schilde kommen nie von selbst in die Hände – nur per Ziehen.
+  if ( (item.type === "weapon") || isShield(item) ) return;
 
   // Sonstige Ausrüstung → passender Körper-Slot (freier zuerst, sonst wird getauscht)
   const d = getDoll(actor);
@@ -2561,7 +2530,7 @@ class LayoutEditor extends ApplicationV2 {
 const GM_SETTINGS = [
   { group: "General", keys: ["enabled", "hideSidebar", "playersEquip", "hideWornInList", "emptyHighlight"] },
   { group: "Background", keys: ["bgPlayers", "bgGlobal"] },
-  { group: "Equip", keys: ["newUnequipped", "autoEquip", "autoContainers", "unstowedMovement", "strictSlots", "autoAttune", "allowGround"] },
+  { group: "Equip", keys: ["newUnequipped", "autoEquip", "autoContainers", "unstowedMovement", "strictSlots", "playersForce", "autoAttune", "allowGround"] },
   { group: "Purse", keys: ["purseEnabled", "purseCapacity"] }
 ];
 
@@ -2786,6 +2755,7 @@ Hooks.once("init", () => {
   reg("hideSidebar", { name: "AID.Settings.HideSidebar.Name", hint: "AID.Settings.HideSidebar.Hint", type: Boolean, default: true, onChange: rerenderSheets });
   reg("playersEquip", { name: "AID.Settings.PlayersEquip.Name", hint: "AID.Settings.PlayersEquip.Hint", type: Boolean, default: true, onChange: rerenderSheets });
   reg("strictSlots", { name: "AID.Settings.Strict.Name", hint: "AID.Settings.Strict.Hint", type: Boolean, default: true });
+  reg("playersForce", { name: "AID.Settings.PlayersForce.Name", hint: "AID.Settings.PlayersForce.Hint", type: Boolean, default: false });
   reg("newUnequipped", { name: "AID.Settings.NewUnequipped.Name", hint: "AID.Settings.NewUnequipped.Hint", type: Boolean, default: true });
   reg("autoEquip", { name: "AID.Settings.AutoEquip.Name", hint: "AID.Settings.AutoEquip.Hint", type: Boolean, default: true });
   reg("autoContainers", { name: "AID.Settings.AutoContainers.Name", hint: "AID.Settings.AutoContainers.Hint", type: Boolean, default: false });
