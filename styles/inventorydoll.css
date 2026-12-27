@@ -711,3 +711,29 @@
 .aid-colheads .aid-col-dmg { display: block; }
 .aid-col-dmg .aid-dmg-row { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .aid-col-dmg dnd5e-icon { --icon-size: 12px; width: 12px; height: 12px; --icon-fill: var(--color-text-secondary); }
+
+/* 0.2.63: schmale Fenster – Bild und Name bleiben, fremde Abzeichen (DAS) weichen */
+.aid-list .aid-row .item-row { container: aidrow / inline-size; }
+.aid-list .aid-row .item-name { container: aidname / inline-size; flex: 1 1 0; min-width: 120px; }
+.aid-list .aid-row .item-name > img,
+.aid-list .aid-row .item-image { width: 30px; height: 30px; min-width: 30px; flex: 0 0 30px; }
+.aid-list .aid-row .name-stacked { flex: 0 1 auto; min-width: 60px; }
+.aid-list .aid-row .item-row > .aid-col { flex: 0 0 auto; }
+/* Abzeichen anderer Module im Namensbereich ausblenden, sobald es eng wird */
+@container aidname (max-width: 320px) {
+  .aid-list .aid-row .item-name > :not(img, .name, .name-stacked),
+  .aid-list .aid-row .name-stacked > :not(.title, .subtitle),
+  .aid-list .aid-row .name-stacked .title > * { display: none !important; }
+}
+/* Abzeichen, die direkt in die Zeile eingefügt werden */
+@container aidrow (max-width: 640px) {
+  .aid-list .aid-row .item-row > :not(.item-name, .aid-col) { display: none !important; }
+}
+
+/* Knopf-Spalte kompakt, feste Plätze (Einstimmen · Ausrüsten · Aufklappen · Menü) */
+.aid-col-use { width: 64px; }
+.aid-col-ctl { width: 76px; }
+.aid-list .aid-col-ctl { gap: 6px; justify-content: flex-end; }
+.aid-list .aid-col-ctl > .aid-ictl,
+.aid-list .aid-col-ctl > .aid-ictl-gap,
+.aid-list .aid-col-ctl > .aid-ctl { width: 13px; flex: 0 0 13px; display: flex; justify-content: center; }

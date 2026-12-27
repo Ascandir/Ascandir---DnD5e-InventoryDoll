@@ -1518,7 +1518,7 @@ function renderRowUnsafe(app, item, editable, { damage = false } = {}) {
         <div class="aid-col aid-col-price">${priceCell(item)}</div>
         <div class="aid-col aid-col-qty">${qtyCell}</div>
         <div class="aid-col aid-col-use">${useCell}</div>
-        <div class="aid-col aid-col-ctl">${attune}${equip}${expand}<a class="aid-ctl" data-context-menu aria-label="${esc(L("Row.More"))}"><i class="fa-solid fa-ellipsis-vertical" inert></i></a></div>
+        <div class="aid-col aid-col-ctl">${attune || "<span class=\"aid-ictl-gap\"></span>"}${equip || "<span class=\"aid-ictl-gap\"></span>"}${expand}<a class="aid-ctl" data-context-menu aria-label="${esc(L("Row.More"))}"><i class="fa-solid fa-ellipsis-vertical" inert></i></a></div>
       </div>
       <div class="item-description collapsible-content"><div class="wrapper"></div></div>
     </li>`;
@@ -1579,7 +1579,7 @@ function renderContainerSectionUnsafe(app, container, { primary = false, attache
         ${cap ? `<span class="aid-meter ${pct >= 100 ? "full" : ""}"><span style="width:${pct}%"></span></span><span class="aid-captext">${esc(cap.text)}</span>` : ""}
       </div>
       <div class="aid-container-body">
-        <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-dmg">${esc(L("Row.Damage"))}</span><span class="aid-col-price">${esc(L("Row.Price"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
+        <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-price">${esc(L("Row.Price"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
         <ol class="aid-list unlist">${rows}</ol>
       </div>
     </div>`;
@@ -1612,7 +1612,7 @@ function renderWeaponList(app, actor) {
         <span class="aid-spacer"></span><span class="aid-captext">${where.size + actor.itemTypes.weapon.filter(isUnarmed).length}</span>
       </div>
       <div class="aid-container-body">
-        <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-price">${esc(L("Row.Price"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
+        <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-dmg">${esc(L("Row.Damage"))}</span><span class="aid-col-price">${esc(L("Row.Price"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
         <ol class="aid-list unlist">${rows || `<li class="aid-empty">${esc(L("Weapons.Empty"))}</li>`}</ol>
       </div>
     </div>`;
