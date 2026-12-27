@@ -73,7 +73,9 @@
       "More": "More actions",
       "Weight": "Weight",
       "Quantity": "Quantity",
-      "Uses": "Uses"
+      "Uses": "Uses",
+      "Price": "Price",
+      "Damage": "Damage"
     },
     "Ground": {
       "Zone": "Drop here to place on the ground",

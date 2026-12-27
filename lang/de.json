@@ -73,7 +73,9 @@
       "More": "Weitere Aktionen",
       "Weight": "Gewicht",
       "Quantity": "Menge",
-      "Uses": "Nutzung"
+      "Uses": "Nutzung",
+      "Price": "Wert",
+      "Damage": "Schaden"
     },
     "Ground": {
       "Zone": "Hierher ziehen = auf den Boden legen",

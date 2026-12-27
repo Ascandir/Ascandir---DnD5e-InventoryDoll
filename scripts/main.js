@@ -1432,8 +1432,8 @@ function itemSubtitle(item) {
   return sub && (sub !== type) ? `${type} · ${sub}` : type;
 }
 
-function renderRow(app, item, editable) {
-  try { return renderRowUnsafe(app, item, editable); }
+function renderRow(app, item, editable, opts = {}) {
+  try { return renderRowUnsafe(app, item, editable, opts); }
   catch ( err ) {
     console.error(`${ID} | Zeile ${item?.name}`, err);
     return `<li class="aid-row aid-row-error"><div class="item-row"><span class="aid-error">⚠ ${esc(item?.name ?? "?")}: ${esc(err.message)}</span></div></li>`;
@@ -1464,9 +1464,31 @@ async function toggleRowExpand(row, item) {
   icon?.classList.toggle("fa-expand", !open);
 }
 
-function renderRowUnsafe(app, item, editable) {
+/** Wert-Spalte wie im dnd5e-Standardinventar (Preis mit Münzsymbol). */
+function priceCell(item) {
+  const conceal = !game.user.isGM && (item.system.identified === false);
+  const price = item.system.price;
+  if ( !price?.value ) return "<span class=\"aid-dim\">–</span>";
+  if ( conceal ) return "—";
+  const den = price.denomination ?? "gp";
+  const label = CONFIG.DND5E.currencies?.[den]?.label ?? den;
+  return `${esc(dnd5e.utils?.formatNumber?.(price.value) ?? String(price.value))} <i class="currency ${esc(den)}" aria-label="${esc(game.i18n.localize(label))}" data-tooltip="${esc(game.i18n.localize(label))}"></i>`;
+}
+
+/** Schadens-Spalte wie in der dnd5e-Waffenliste (Formel + Schadensart-Symbol). */
+function damageCell(item) {
+  if ( !game.user.isGM && (item.system.identified === false) ) return "—";
+  const rows = (item.labels?.damages ?? []).filter(d => d.firstDamage !== false).map(d => {
+    const type = CONFIG.DND5E.damageTypes?.[d.damageType] ?? CONFIG.DND5E.healingTypes?.[d.damageType];
+    const label = type?.label ? game.i18n.localize(type.label) : "";
+    const icon = type?.icon ? `<span data-tooltip="${esc(label)}" aria-label="${esc(label)}"><dnd5e-icon src="${esc(type.icon)}"></dnd5e-icon></span>` : "";
+    return `<span class="aid-dmg-row"><span class="formula">${esc(d.formula ?? "")}</span>${icon}</span>`;
+  });
+  return rows.length ? rows.join("") : "<span class=\"aid-dim\">–</span>";
+}
+
+function renderRowUnsafe(app, item, editable, { damage = false } = {}) {
   const qty = item.system.quantity ?? 1;
-  const weight = item.system.totalWeight ?? ((item.system.weight?.value ?? 0) * qty);
   const uses = item.system.uses?.max ? `${item.system.uses.value ?? 0}/${item.system.uses.max}` : "";
   const blocked = !game.user.isGM && inCombat(app.actor) && !isReachable(item);
   const useCell = isConsumable(item) && app.actor.isOwner
@@ -1492,7 +1514,8 @@ function renderRowUnsafe(app, item, editable) {
           ${img(item.img, item.name).replace("<img", "<img class=\"item-image gold-icon\"")}
           <div class="name name-stacked"><span class="title">${esc(item.name)}</span><span class="subtitle">${esc(itemSubtitle(item))}</span></div>
         </div>
-        <div class="aid-col aid-col-weight">${weight ? `<i class="fa-solid fa-weight-hanging" inert></i> ${Math.round(weight * 100) / 100}` : "<span class=\"aid-dim\">–</span>"}</div>
+        ${damage ? `<div class="aid-col aid-col-dmg">${damageCell(item)}</div>` : ""}
+        <div class="aid-col aid-col-price">${priceCell(item)}</div>
         <div class="aid-col aid-col-qty">${qtyCell}</div>
         <div class="aid-col aid-col-use">${useCell}</div>
         <div class="aid-col aid-col-ctl">${attune}${equip}${expand}<a class="aid-ctl" data-context-menu aria-label="${esc(L("Row.More"))}"><i class="fa-solid fa-ellipsis-vertical" inert></i></a></div>
@@ -1556,7 +1579,7 @@ function renderContainerSectionUnsafe(app, container, { primary = false, attache
         ${cap ? `<span class="aid-meter ${pct >= 100 ? "full" : ""}"><span style="width:${pct}%"></span></span><span class="aid-captext">${esc(cap.text)}</span>` : ""}
       </div>
       <div class="aid-container-body">
-        <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-weight">${esc(L("Row.Weight"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
+        <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-dmg">${esc(L("Row.Damage"))}</span><span class="aid-col-price">${esc(L("Row.Price"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
         <ol class="aid-list unlist">${rows}</ol>
       </div>
     </div>`;
@@ -1577,9 +1600,9 @@ function renderWeaponList(app, actor) {
   }
   const open = !isCollapsed(actor, "aid-weapons");
   const editable = app.isEditable && actor.isOwner;
-  const unarmedRows = actor.itemTypes.weapon.filter(isUnarmed).map(item => renderRow(app, item, editable)
+  const unarmedRows = actor.itemTypes.weapon.filter(isUnarmed).map(item => renderRow(app, item, editable, { damage: true })
     .replace(/<span class="subtitle">[^<]*<\/span>/, `<span class="subtitle">${esc(L("Weapons.Always"))}</span>`)).join("");
-  const rows = unarmedRows + [...where.keys()].map(id => actor.items.get(id)).filter(Boolean).map(item => renderRow(app, item, editable)
+  const rows = unarmedRows + [...where.keys()].map(id => actor.items.get(id)).filter(Boolean).map(item => renderRow(app, item, editable, { damage: true })
     .replace(/<span class="subtitle">[^<]*<\/span>/, `<span class="subtitle">${esc(L("Weapons.InSets"))}: ${esc(where.get(item.id).join(", "))}</span>`))
     .join("");
   return `<div class="aid-container aid-weapons ${open ? "" : "collapsed"}">
@@ -1589,7 +1612,7 @@ function renderWeaponList(app, actor) {
         <span class="aid-spacer"></span><span class="aid-captext">${where.size + actor.itemTypes.weapon.filter(isUnarmed).length}</span>
       </div>
       <div class="aid-container-body">
-        <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-weight">${esc(L("Row.Weight"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
+        <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-price">${esc(L("Row.Price"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
         <ol class="aid-list unlist">${rows || `<li class="aid-empty">${esc(L("Weapons.Empty"))}</li>`}</ol>
       </div>
     </div>`;
@@ -1612,7 +1635,7 @@ function renderContainers(app, actor) {
         <div class="aid-container-header aid-loose-header" data-aid-toggle="aid-loose" role="button" aria-expanded="${!isCollapsed(actor, "aid-loose")}">
           <i class="fa-solid fa-chevron-right aid-chevron" inert></i><h3>${esc(L("Containers.Title"))}</h3></div>
         <div class="aid-container-body">
-          <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-weight">${esc(L("Row.Weight"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
+          <div class="aid-colheads"><span class="aid-spacer"></span><span class="aid-col-price">${esc(L("Row.Price"))}</span><span class="aid-col-qty">${esc(L("Row.Quantity"))}</span><span class="aid-col-use">${esc(L("Row.Uses"))}</span><span class="aid-col-ctl"></span></div>
           <ol class="aid-list unlist">${loose.map(c => renderRow(app, c, editable)).join("")}</ol>
         </div>
       </div>

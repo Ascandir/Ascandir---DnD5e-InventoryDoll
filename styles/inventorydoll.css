@@ -703,3 +703,11 @@
   background: var(--item-summary-background, rgba(0,0,0,.15));
 }
 .aid-list .aid-row > .item-description .item-summary .item-properties { padding-top: 7px; }
+
+/* 0.2.62: Wert statt Gewicht, Schaden in der Waffenliste */
+.aid-col-price { width: 58px; text-align: center; white-space: nowrap; }
+.aid-col-price i.currency { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; }
+.aid-col-dmg { width: 78px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.aid-colheads .aid-col-dmg { display: block; }
+.aid-col-dmg .aid-dmg-row { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.aid-col-dmg dnd5e-icon { --icon-size: 12px; width: 12px; height: 12px; --icon-fill: var(--color-text-secondary); }
