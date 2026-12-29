@@ -2033,6 +2033,11 @@ async function handleSheetDrop(app, event) {
   if ( !event.target?.closest?.(".tab.aid-tab") ) return false;
   const data = parseDrop(event);
   if ( data?.aidFrom === "weaponlist" ) return true;
+  // Aus der dnd5e-Liste „Nicht verstaut“ auf einen unserer Behälter: dnd5e kennt dieses Ziel nicht und würde lose ablegen
+  if ( (data?.type === "Item") && !data.aidFrom && event.target.closest(".aid-container[data-item-id]") ) {
+    const item = await Item.implementation.fromDropData(data).catch(() => null);
+    if ( item?.parent === actor ) return moveBetweenContainers(actor, data, event);
+  }
   if ( (data?.type !== "Item") || !["doll", "container"].includes(data.aidFrom) ) return false;
   if ( data.aidFrom === "container" ) return moveBetweenContainers(actor, data, event);
   if ( !canEdit(actor) ) return true;
