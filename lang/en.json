@@ -123,7 +123,8 @@
       "Icon": "Icon of the empty slot",
       "IconClass": "Font Awesome icon (e.g. fa-crown)",
       "IconImage": "Use your own image",
-      "IconReset": "Default icon of the slot type"
+      "IconReset": "Default icon of the slot type",
+      "IconDefault": "Default icon of the slot type"
     },
     "Settings": {
       "Editor": {

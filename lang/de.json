@@ -123,7 +123,8 @@
       "Icon": "Symbol im leeren Feld",
       "IconClass": "Font-Awesome-Symbol (z. B. fa-crown)",
       "IconImage": "Eigenes Bild verwenden",
-      "IconReset": "Standard-Symbol des Slot-Typs"
+      "IconReset": "Standard-Symbol des Slot-Typs",
+      "IconDefault": "Standard-Symbol des Slot-Typs"
     },
     "Settings": {
       "Editor": {

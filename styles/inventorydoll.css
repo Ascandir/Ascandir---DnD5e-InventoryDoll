@@ -737,3 +737,7 @@
 .aid-list .aid-col-ctl > .aid-ictl,
 .aid-list .aid-col-ctl > .aid-ictl-gap,
 .aid-list .aid-col-ctl > .aid-ctl { width: 13px; flex: 0 0 13px; display: flex; justify-content: center; }
+
+/* 0.2.66: eigene Standard-Symbole (Linie) – Größe folgt der Schriftgröße wie bei Font Awesome */
+svg.aid-slot-icon.aid-slot-svg { width: 1.2em; height: 1.2em; display: block; overflow: visible; }
+.aid-ed-icons button svg.aid-slot-svg { width: 18px; height: 18px; margin: auto; color: var(--dnd5e-color-gold, #9f9275); }

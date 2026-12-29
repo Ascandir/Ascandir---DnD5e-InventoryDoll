@@ -55,6 +55,27 @@ const SLOT_ICONS = {
   clothing: "fa-shirt", wrists: "fa-hand-back-fist", hands: "fa-mitten", waist: "fa-grip-lines", feet: "fa-shoe-prints",
   ring: "fa-ring", trinket: "fa-gem", focus: "fa-wand-magic-sparkles", any: "fa-star"
 };
+/** Eigene Standard-Symbole pro Slot-Typ (feine Linie, 24er-Raster). */
+const SLOT_SVG = {
+  head: '<path d="M5 15a7 7 0 0 1 14 0v5h-4.5v-4h-5v4H5z"/><path d="M12 8v8"/>',
+  eyes: '<circle cx="7" cy="13" r="3.5"/><circle cx="17" cy="13" r="3.5"/><path d="M10.5 13h3M3.5 12.5L2 10.5M20.5 12.5L22 10.5"/>',
+  neck: '<path d="M6 3c0 6 3 9 6 9s6-3 6-9"/><path d="M12 12l3 4-3 5-3-5z"/>',
+  shoulders: '<path d="M8 3h8l1.5 3L21 21H3L6.5 6z"/><circle cx="12" cy="5.5" r="1.3"/><path d="M10 9l-2 12M14 9l2 12"/>',
+  armor: '<path d="M7 3l5 2 5-2 3 3-1 6c0 5-3 8-7 9-4-1-7-4-7-9L4 6z"/><path d="M12 5v15M7.5 10h9"/>',
+  clothing: '<path d="M8 3l4 2 4-2 5 4-3 3-1-1v12H7V9l-1 1-3-3z"/><path d="M12 5v4"/>',
+  wrists: '<path d="M7 4h10l1 16H6z"/><path d="M6.6 9h10.8M6.3 15h11.4"/>',
+  hands: '<path d="M7.5 21v-5.5L5 9a1.5 1.5 0 0 1 2.8-1L9.5 11V4.5a1.5 1.5 0 0 1 3 0V10V3.5a1.5 1.5 0 0 1 3 0V10.5V6a1.5 1.5 0 0 1 3 0v9l-2 6z"/><path d="M7.5 18h9"/>',
+  waist: '<rect x="2" y="9" width="20" height="6" rx="1"/><rect x="9" y="7.5" width="6" height="9" rx="1"/><path d="M12 12h3"/>',
+  feet: '<path d="M8 3h6v10l6 3v4H4v-4l4-3z"/><path d="M4 18h16M8 7h6"/>',
+  ring: '<circle cx="12" cy="15" r="6"/><path d="M9.5 9L12 5l2.5 4z"/>',
+  trinket: '<path d="M6 4h12l4 5-10 12L2 9z"/><path d="M2 9h20M9 4l3 5 3-5M12 9v12"/>',
+  focus: '<path d="M4 20L14.5 9.5"/><circle cx="16.5" cy="7.5" r="2.5"/><path d="M20 2v3M18.5 3.5h3M21.5 10v2M20.5 11h2"/>',
+  any: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5l-5.3 2.9 1.2-6L3.4 9.3l6-.7z"/>'
+};
+const slotSvg = type => SLOT_SVG[type]
+  ? `<svg class="aid-slot-icon aid-slot-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${SLOT_SVG[type]}</svg>`
+  : "";
+
 /** Auswahl im Editor. */
 const ICON_CHOICES = [
   "fa-hat-wizard", "fa-crown", "fa-helmet-un", "fa-glasses", "fa-eye", "fa-medal", "fa-gem", "fa-ring", "fa-vest",
@@ -94,7 +115,9 @@ function pickImage(current, callback) {
 /** Symbol eines Feldes: eigenes Bild, eigenes Font-Awesome-Symbol oder Standard des Typs. */
 function slotIcon(slot) {
   if ( slot.iconImg ) return `<img class="aid-slot-icon aid-slot-img" src="${esc(slot.iconImg)}" alt="" draggable="false">`;
-  const icon = cleanIcon(slot.icon) || SLOT_ICONS[slot.type] || "fa-circle";
+  const own = cleanIcon(slot.icon);
+  if ( !own && SLOT_SVG[slot.type] ) return slotSvg(slot.type);
+  const icon = own || SLOT_ICONS[slot.type] || "fa-circle";
   return `<i class="fa-solid ${icon} aid-slot-icon" inert></i>`;
 }
 
@@ -2331,8 +2354,8 @@ class LayoutEditor extends ApplicationV2 {
         <label class="aid-ed-field"><span>${esc(L("Editor.Label"))}</span><input type="text" data-field="label" value="${esc(sel.label)}" placeholder="${esc(slotTypeLabel(sel.type))}"></label>
         <p class="aid-ed-hint">${esc(L(`TypeHint.${sel.type}`))}</p>
         <div class="aid-ed-field"><span>${esc(L("Editor.Icon"))}</span>
-          <div class="aid-ed-icons">${ICON_CHOICES.map(ic => {
-    const current = !sel.iconImg && ((cleanIcon(sel.icon) || SLOT_ICONS[sel.type]) === ic);
+          <div class="aid-ed-icons"><button type="button" data-icon="" class="${!sel.iconImg && !cleanIcon(sel.icon) ? "selected" : ""}" aria-label="${esc(L("Editor.IconDefault"))}" data-tooltip="${esc(L("Editor.IconDefault"))}">${slotSvg(sel.type) || "<i class=\"fa-solid fa-star\" inert></i>"}</button>${ICON_CHOICES.map(ic => {
+    const current = !sel.iconImg && (cleanIcon(sel.icon) === ic);
     return `<button type="button" data-icon="${ic}" class="${current ? "selected" : ""}" aria-label="${ic}"><i class="fa-solid ${ic}" inert></i></button>`;
   }).join("")}</div>
           <div class="aid-ed-iconrow">
