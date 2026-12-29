@@ -704,7 +704,8 @@ async function autoFill(actor, { loose = true, containers = true, quiet = false 
 function unstowedItems(actor) {
   const worn = wornIds(actor);
   return [...actor.items].filter(item => {
-    if ( !inInventory(item) || item.system.container || worn.has(item.id) ) return false;
+    // Verweis auf einen Behälter, den es nicht (mehr) gibt (z. B. Startausrüstungs-Paket) = lose, wie bei dnd5e
+    if ( !inInventory(item) || actor.items.has(item.system.container) || worn.has(item.id) ) return false;
     if ( purseActive() && isPurse(item) ) return false;
     return true;
   });
@@ -769,7 +770,10 @@ const stowing = new Set();
 async function stowUnstowed(actor) {
   if ( !canEdit(actor) || stowing.has(actor.uuid) ) return;
   const items = unstowedItems(actor).filter(i => !isUnarmed(i));
-  if ( !items.length ) return;
+  if ( !items.length ) {
+    ui.notifications.info(L("Info.NothingToStow"));
+    return;
+  }
   const targets = stowTargets(actor);
   if ( !targets.length ) {
     ui.notifications.warn(L("Warn.NoStowTarget"));
@@ -2111,6 +2115,16 @@ function fitDoll(tab, aside) {
 const repairing = new Set();
 function repairLoops(actor) {
   if ( !actor.isOwner || repairing.has(actor.id) ) return;
+  // Verweise auf nicht vorhandene Behälter still auflösen – dnd5e zeigt solche Gegenstände ohnehin als lose
+  const orphans = actor.items.filter(i => i.system?.container && !actor.items.has(i.system.container));
+  if ( orphans.length && !repairing.has(actor.id) ) {
+    repairing.add(actor.id);
+    debug("Verwaiste Behälter-Verweise gelöst:", orphans.map(i => i.name));
+    actor.updateEmbeddedDocuments("Item", orphans.map(i => ({ _id: i.id, "system.container": null })), { aid: true })
+      .catch(err => console.error(`${ID} | Reparatur`, err))
+      .finally(() => repairing.delete(actor.id));
+    return;
+  }
   const broken = actor.items.filter(i => i.system?.container && isInside(actor, i.system.container, i.id));
   if ( !broken.length ) return;
   repairing.add(actor.id);

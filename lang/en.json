@@ -103,7 +103,8 @@
       "AutoFilled": "Equipped items have been sorted in.",
       "Stowed": "Put away: {items}",
       "StowedAll": "Stowed in containers: {count}",
-      "Repaired": "Repaired containers that were inside each other: {items} – they are now unstowed."
+      "Repaired": "Repaired containers that were inside each other: {items} – they are now unstowed.",
+      "NothingToStow": "There is nothing under “Unstowed” to put away."
     },
     "Editor": {
       "Title": "Paperdoll Layout (all characters)",

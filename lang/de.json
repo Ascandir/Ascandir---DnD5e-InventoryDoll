@@ -103,7 +103,8 @@
       "AutoFilled": "Ausgerüstete Gegenstände wurden einsortiert.",
       "Stowed": "Weggelegt: {items}",
       "StowedAll": "In Behälter verstaut: {count}",
-      "Repaired": "Behälter repariert, die ineinander steckten: {items} – sie liegen jetzt unter „Nicht verstaut“."
+      "Repaired": "Behälter repariert, die ineinander steckten: {items} – sie liegen jetzt unter „Nicht verstaut“.",
+      "NothingToStow": "Unter „Nicht verstaut“ liegt nichts zum Einsortieren."
     },
     "Editor": {
       "Title": "Paperdoll-Layout (alle Charaktere)",
