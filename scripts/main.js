@@ -1619,6 +1619,11 @@ function renderWeaponList(app, actor) {
 }
 
 function renderContainers(app, actor) {
+  if ( gridMode() ) return renderViewBar() + renderGridView(app, actor);
+  return renderViewBar() + renderContainerList(app, actor);
+}
+
+function renderContainerList(app, actor) {
   const editable = app.isEditable && actor.isOwner;
   const d = getDoll(actor);
   const collapsedSet = { has: id => isCollapsed(actor, id) };
@@ -1641,6 +1646,238 @@ function renderContainers(app, actor) {
       </div>
     </div>` : "";
   return `<div class="aid-containers">${renderWeaponList(app, actor)}${sections.join("")}</div>${title}${looseList}`;
+}
+
+
+/* -------------------------------------------- */
+/*  Rasteransicht (Kacheln + Detailbereich)     */
+/* -------------------------------------------- */
+
+const gridMode = () => setting("viewMode") === "grid";
+/** Ausgewählter Gegenstand pro Charakter (nur für diesen Client). */
+const gridSelection = new Map();
+
+function renderViewBar() {
+  const g = gridMode();
+  const b = (mode, icon, label, on) => `<button type="button" class="aid-view-btn ${on ? "active" : ""}" data-aid-view="${mode}" aria-pressed="${on}">
+      <i class="fa-solid ${icon}" inert></i> ${esc(label)}</button>`;
+  return `<div class="aid-viewbar" role="group" aria-label="${esc(L("View.Label"))}">${b("list", "fa-list", L("View.List"), !g)}${b("grid", "fa-table-cells", L("View.Grid"), g)}</div>`;
+}
+
+function renderTile(item, { warn = false, sub = "" } = {}) {
+  const qty = item.system.quantity ?? 1;
+  const hidden = !game.user.isGM && (item.system.identified === false);
+  const badges = [
+    (qty > 1) ? `<span class="aid-tile-qty">${qty}</span>` : "",
+    (item.system.attuned && !hidden) ? `<span class="aid-tile-dot attuned" data-tooltip="${esc(game.i18n.localize("DND5E.AttunementAttuned"))}"></span>` : "",
+    (item.system.equipped && !isUnarmed(item) && (item.type !== "weapon")) ? `<span class="aid-tile-dot equipped"></span>` : "",
+    item.system.uses?.max ? `<span class="aid-tile-uses">${item.system.uses.value ?? 0}/${item.system.uses.max}</span>` : ""
+  ].join("");
+  return `<li class="aid-tile ${warn ? "warn" : ""}" data-item-id="${item.id}" data-uuid="${esc(item.uuid)}" data-aid-item="${item.id}"
+      data-name="${esc(item.name.toLowerCase())}" ${sub ? `data-aid-sub="${esc(sub)}"` : ""} draggable="true" ${tipAttrs(item, "UP")}>
+      <button type="button" class="aid-tile-btn" aria-label="${esc(item.name)}">${img(item.img, item.name)}${badges}</button>
+    </li>`;
+}
+
+function tileGrid(items, { empty = "", cap = null, warn = false, subs = null } = {}) {
+  const tiles = items.map(i => renderTile(i, { warn, sub: subs?.get(i.id) ?? "" })).join("");
+  // Bei einer Stückzahl-Kapazität zeigen leere Felder, wie viel noch hineinpasst
+  let free = "";
+  if ( cap?.max && (cap.type !== "weight") ) {
+    const n = Math.min(Math.max(0, Number(cap.max) - items.length), 40 - items.length);
+    free = Array.from({ length: Math.max(0, n) }, () => `<li class="aid-tile-free" aria-hidden="true"></li>`).join("");
+  }
+  if ( !tiles && !free ) return `<p class="aid-empty">${esc(empty)}</p>`;
+  return `<ol class="aid-tiles unlist">${tiles}${free}</ol>`;
+}
+
+function gridSection({ id, itemId = null, title, extra = "", meta = "", body, collapsed = false, cls = "", editable = false, tip = "" }) {
+  return `<div class="aid-container aid-grid-section ${cls} ${collapsed ? "collapsed" : ""}" ${itemId ? `data-item-id="${itemId}"` : ""}>
+      <div class="aid-container-header" data-aid-toggle="${esc(id)}" role="button" aria-expanded="${!collapsed}" ${editable && itemId ? "draggable=\"true\"" : ""} ${tip}>
+        <i class="fa-solid fa-chevron-right aid-chevron" inert></i><h3>${title}</h3>${extra}<span class="aid-spacer"></span>${meta}
+      </div>
+      <div class="aid-container-body">${body}</div>
+    </div>`;
+}
+
+function renderGridView(app, actor) {
+  const editable = app.isEditable && actor.isOwner;
+  const d = getDoll(actor);
+  const sections = [];
+
+  // Waffen (aus den Waffensets) inkl. waffenlosem Schlag
+  const nums = { 1: "I", 2: "II", 3: "III" };
+  const where = new Map();
+  for ( const [n, st] of Object.entries(getSets(actor).sets) ) {
+    for ( const [k, id] of Object.entries(st) ) {
+      if ( !id ) continue;
+      where.set(id, [...(where.get(id) ?? []), `${nums[n]} ${L(k === "primary" ? "Sets.Main" : "Sets.Off")}`]);
+    }
+  }
+  const weapons = [...actor.itemTypes.weapon.filter(isUnarmed), ...[...where.keys()].map(id => actor.items.get(id)).filter(Boolean)];
+  const subs = new Map([...where].map(([id, l]) => [id, l.join(", ")]));
+  sections.push(gridSection({ id: "aid-weapons", title: `<i class="fa-solid fa-khanda" inert></i> ${esc(L("Weapons.Title"))}`,
+    meta: `<span class="aid-captext">${weapons.length}</span>`, body: tileGrid(weapons, { empty: L("Weapons.Empty"), subs }),
+    collapsed: isCollapsed(actor, "aid-weapons"), cls: "aid-weapons" }));
+
+  // Angebundene Behälter
+  const attached = d.containers.filter(id => id && (actor.items.get(id)?.type === "container") && !(purseActive() && isPurse(actor.items.get(id))));
+  const primary = primaryContainer(actor, d);
+  for ( const id of attached ) {
+    const c = actor.items.get(id);
+    try {
+      const cap = capacityOf(c);
+      const pct = cap ? Math.clamp(Math.round((Number(cap.value) / Number(cap.max)) * 100), 0, 100) : 0;
+      const items = [...(c.system.contents ?? [])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
+      sections.push(gridSection({ id, itemId: id, title: esc(c.name), editable, tip: tipAttrs(c, "LEFT"),
+        extra: primary === id ? `<span class="aid-pill">★ ${esc(L("Containers.Primary"))}</span>` : "",
+        meta: `${purseToggle(c)}${combatToggle(c)}${cap ? `<span class="aid-meter ${pct >= 100 ? "full" : ""}"><span style="width:${pct}%"></span></span><span class="aid-captext">${esc(cap.text)}</span>` : ""}`,
+        body: tileGrid(items, { empty: L("Containers.Empty"), cap }), collapsed: isCollapsed(actor, id) }));
+    } catch ( err ) {
+      console.error(`${ID} | Behälter ${c?.name}`, err);
+      sections.push(`<p class="aid-error">⚠ ${esc(c?.name ?? "?")}: ${esc(err.message)}</p>`);
+    }
+  }
+
+  // Nicht verstaut (inkl. loser Behälter und Münzhaufen)
+  const loose = unstowedItems(actor).filter(i => !isUnarmed(i) && !d.containers.includes(i.id));
+  const warn = !!(setting("unstowedMovement") && loose.length);
+  sections.push(gridSection({ id: "aid-loose", title: esc(L("Containers.Unstowed")),
+    meta: warn ? `<span class="aid-captext aid-warntext">${esc(L("View.HalfMove"))}</span>` : `<span class="aid-captext">${loose.length}</span>`,
+    body: tileGrid(loose, { empty: L("View.NothingLoose"), warn }), collapsed: isCollapsed(actor, "aid-loose"), cls: `aid-unstowed-grid ${warn ? "warn" : ""}` }));
+
+  // Auswahl: gespeichert, sonst nichts
+  let sel = actor.items.get(gridSelection.get(actor.id));
+  if ( sel && !inInventory(sel) && !isUnarmed(sel) ) sel = null;
+  return `<div class="aid-gridview">
+      <div class="aid-containers aid-grid-main">${sections.join("")}</div>
+      ${renderDetail(app, actor, sel)}
+    </div>`;
+}
+
+function locationOf(actor, item) {
+  if ( isUnarmed(item) ) return L("Weapons.Always");
+  const parts = [];
+  const c = item.system.container ? actor.items.get(item.system.container) : null;
+  parts.push(c ? c.name : (wornIds(actor).has(item.id) ? L("View.Worn") : L("Containers.Unstowed")));
+  const nums = { 1: "I", 2: "II", 3: "III" };
+  for ( const [n, st] of Object.entries(getSets(actor).sets) ) {
+    for ( const [k, id] of Object.entries(st) ) if ( id === item.id ) parts.push(`Set ${nums[n]} ${L(k === "primary" ? "Sets.Main" : "Sets.Off")}`);
+  }
+  return parts.join(" · ");
+}
+
+function renderDetail(app, actor, item) {
+  if ( !item ) return `<aside class="aid-detail empty" aria-label="${esc(L("View.Detail"))}"><p>${esc(L("View.Pick"))}</p></aside>`;
+  const own = actor.isOwner;
+  const hidden = !game.user.isGM && (item.system.identified === false);
+  const qty = item.system.quantity ?? 1;
+  const weight = Number(item.system.weight?.value ?? 0);
+  const units = item.system.weight?.units ?? "";
+  const unitLabel = CONFIG.DND5E.weightUnits?.[units]?.abbreviation ?? units;
+  const rows = [];
+  if ( item.type === "weapon" ) rows.push([L("Row.Damage"), damageCell(item)]);
+  if ( item.system.armor?.value && !hidden ) rows.push([game.i18n.localize("DND5E.ArmorClass"), esc(String(item.system.armor.value))]);
+  rows.push([L("Row.Price"), priceCell(item)]);
+  if ( weight ) rows.push([L("Row.Weight"), `${esc(String(Math.round(weight * 100) / 100))} ${esc(unitLabel)}`]);
+  rows.push([L("Row.Quantity"), own && !isUnarmed(item)
+    ? `<a class="aid-adj" data-aid-act="dec" aria-label="−"><i class="fa-solid fa-minus" inert></i></a> <span>${qty}</span> <a class="aid-adj" data-aid-act="inc" aria-label="+"><i class="fa-solid fa-plus" inert></i></a>`
+    : String(qty)]);
+  if ( item.system.uses?.max ) rows.push([L("Row.Uses"), `${item.system.uses.value ?? 0} / ${item.system.uses.max}`]);
+  rows.push([L("View.Where"), esc(locationOf(actor, item))]);
+  const btn = (act, label, cls = "") => `<button type="button" class="aid-detail-btn ${cls}" data-aid-act="${act}">${label}</button>`;
+  const actions = [];
+  if ( own && item.system.activities?.size ) actions.push(btn("use", `<i class="fa-solid fa-hand-sparkles" inert></i> ${esc(L("Row.Use"))}`, "primary"));
+  if ( own && isCoinPile(item) ) actions.push(btn("pile", `<i class="fa-solid fa-coins" inert></i> ${esc(L("View.ToPurse"))}`, "primary"));
+  if ( own && ("equipped" in item.system) && !isUnarmed(item) ) actions.push(btn("equip",
+    `<i class="fa-solid fa-shield-halved" inert></i> ${esc(game.i18n.localize(item.system.equipped ? "DND5E.Equipped" : "DND5E.Unequipped"))}`, item.system.equipped ? "on" : ""));
+  if ( own && item.system.attunement && !hidden ) actions.push(btn("attune",
+    `<i class="fa-solid fa-sun" inert></i> ${esc(game.i18n.localize(item.system.attuned ? "DND5E.AttunementAttuned" : "DND5E.Attunement"))}`, item.system.attuned ? "on" : ""));
+  actions.push(btn("sheet", `<i class="fa-solid fa-book-open" inert></i> ${esc(L("View.Sheet"))}`));
+  return `<aside class="aid-detail" aria-label="${esc(L("View.Detail"))}" data-item-id="${item.id}" data-uuid="${esc(item.uuid)}" data-aid-item="${item.id}">
+      <header class="aid-detail-head">
+        ${img(item.img, item.name)}
+        <div><h3>${esc(item.name)}</h3><span class="subtitle">${esc(itemSubtitle(item))}</span></div>
+        <a class="aid-ctl" data-context-menu aria-label="${esc(L("Row.More"))}"><i class="fa-solid fa-ellipsis-vertical" inert></i></a>
+      </header>
+      <dl class="aid-detail-facts">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
+      <div class="aid-detail-desc"><i class="fas fa-spinner fa-spin-pulse" inert></i></div>
+      <div class="aid-detail-actions">${actions.join("")}</div>
+    </aside>`;
+}
+
+async function fillDetailDesc(aside, item) {
+  const box = aside?.querySelector(".aid-detail-desc");
+  if ( !box ) return;
+  try {
+    const context = await item.getChatData({ secrets: item.isOwner });
+    box.innerHTML = await foundry.applications.handlebars.renderTemplate("systems/dnd5e/templates/items/parts/item-summary.hbs", context);
+  } catch ( err ) {
+    console.error(`${ID} | Beschreibung`, err);
+    box.innerHTML = "";
+  }
+}
+
+function bindGridView(app, actor, tab) {
+  const editable = app.isEditable && actor.isOwner;
+  const view = tab.querySelector(".aid-gridview");
+  if ( !view ) return;
+  const select = id => {
+    gridSelection.set(actor.id, id);
+    const item = actor.items.get(id);
+    const old = view.querySelector(".aid-detail");
+    const tmp = document.createElement("div");
+    tmp.innerHTML = renderDetail(app, actor, item);
+    const aside = tmp.firstElementChild;
+    old.replaceWith(aside);
+    view.querySelectorAll(".aid-tile.selected").forEach(t => t.classList.remove("selected"));
+    view.querySelector(`.aid-tile[data-aid-item="${id}"]`)?.classList.add("selected");
+    bindDetail(app, actor, aside, item, editable);
+  };
+  view.querySelectorAll(".aid-tile").forEach(tile => {
+    const item = actor.items.get(tile.dataset.aidItem);
+    if ( !item ) return;
+    if ( gridSelection.get(actor.id) === item.id ) tile.classList.add("selected");
+    tile.addEventListener("dragstart", ev => setDragData(ev, item, { from: tile.closest(".aid-weapons") ? "weaponlist" : "container" }));
+    const b = tile.querySelector(".aid-tile-btn");
+    b?.addEventListener("click", ev => { ev.preventDefault(); select(item.id); });
+    b?.addEventListener("dblclick", ev => { ev.preventDefault(); useItem(item, ev); });
+  });
+  const aside = view.querySelector(".aid-detail");
+  const sel = actor.items.get(aside?.dataset.aidItem);
+  if ( sel ) bindDetail(app, actor, aside, sel, editable);
+}
+
+function bindDetail(app, actor, aside, item, editable) {
+  if ( !aside || !item ) return;
+  const on = (act, fn) => aside.querySelectorAll(`[data-aid-act="${act}"]`).forEach(el => el.addEventListener("click", ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    fn(ev);
+  }));
+  on("use", ev => {
+    if ( !game.user.isGM && inCombat(actor) && !isReachable(item) ) return ui.notifications.warn(L("Warn.NotReachable", { item: item.name }));
+    item.use({ event: ev });
+  });
+  on("pile", () => openCoinPile(item));
+  on("equip", () => actor.isOwner && item.update({ "system.equipped": !item.system.equipped }));
+  on("attune", () => actor.isOwner && item.update({ "system.attuned": !item.system.attuned }));
+  on("sheet", () => item.sheet.render(true));
+  on("inc", () => editable && item.update({ "system.quantity": (item.system.quantity ?? 0) + 1 }));
+  on("dec", () => editable && item.update({ "system.quantity": Math.max(0, (item.system.quantity ?? 0) - 1) }));
+  const ctl = aside.querySelector("[data-context-menu]");
+  const CM = globalThis.dnd5e?.applications?.ContextMenu5e;
+  if ( ctl && CM?.triggerEvent ) ctl.addEventListener("click", CM.triggerEvent);
+  fillDetailDesc(aside, item);
+}
+
+function bindViewBar(app, tab) {
+  tab.querySelectorAll("[data-aid-view]").forEach(b => b.addEventListener("click", async ev => {
+    ev.preventDefault();
+    const mode = b.dataset.aidView;
+    if ( setting("viewMode") === mode ) return;
+    await game.settings.set(ID, "viewMode", mode);
+  }));
 }
 
 /* -------------------------------------------- */
@@ -2017,9 +2254,10 @@ function applySearch(tab, controls) {
   for ( const box of tab.querySelectorAll(".aid-containers .aid-container") ) {
     const boxMatch = !!q && !allowed && box.querySelector(".aid-container-header h3")?.textContent.toLowerCase().includes(q);
     let any = false;
-    for ( const row of box.querySelectorAll(".aid-row") ) {
+    for ( const row of box.querySelectorAll(".aid-row, .aid-tile") ) {
       const passesFilter = !allowed || allowed.has(row.dataset.itemId);
-      const passesName = !q || boxMatch || row.querySelector(".title")?.textContent.toLowerCase().includes(q);
+      const name = row.dataset.name ?? row.querySelector(".title")?.textContent.toLowerCase() ?? "";
+      const passesName = !q || boxMatch || name.includes(q);
       const hit = passesFilter && passesName;
       row.classList.toggle("aid-search-hidden", !hit);
       any ||= hit;
@@ -2224,7 +2462,8 @@ function inject(app, element) {
 
   tab.classList.add("aid-tab");
   tab.querySelector(":scope > .aid-doll")?.remove();
-  tab.querySelectorAll(".aid-containers, .aid-unstowed-title, .aid-unstowed-containers").forEach(e => e.remove());
+  tab.querySelectorAll(".aid-containers, .aid-unstowed-title, .aid-unstowed-containers, .aid-viewbar, .aid-gridview").forEach(e => e.remove());
+  tab.classList.toggle("aid-grid-mode", gridMode());
 
   // Paperdoll links
   const tmp = document.createElement("div");
@@ -2258,7 +2497,8 @@ function inject(app, element) {
     for ( const node of [...box.children] ) inv.insertBefore(node, list);
     // Wenn die Behälterlisten scheitern, die normale dnd5e-Behälteranzeige wieder einblenden
     tab.classList.toggle("aid-fallback", failed);
-    for ( const [name, fn] of [["Behälter", () => bindContainers(app, actor, tab)], ["Geldbörsen", () => bindPurses(app, actor, tab)],
+    for ( const [name, fn] of [["Behälter", () => bindContainers(app, actor, tab)], ["Raster", () => bindGridView(app, actor, tab)],
+      ["Ansicht", () => bindViewBar(app, tab)], ["Geldbörsen", () => bindPurses(app, actor, tab)],
       ["Behälter-Slots", () => { const bar = tab.querySelector(".aid-cbar"); if ( bar ) bindDoll(app, actor, bar); }]] ) {
       try { fn(); } catch ( err ) { console.error(`${ID} | ${name}`, err); }
     }
@@ -2773,6 +3013,7 @@ Hooks.once("init", () => {
     icon: "fa-solid fa-user", type: IconColorMenu, restricted: false
   });
   game.settings.register(ID, "collapseState", { scope: "client", config: false, type: Object, default: {} });
+  game.settings.register(ID, "viewMode", { scope: "client", config: false, type: String, default: "list", onChange: rerenderSheets });
   game.settings.register(ID, "iconColorDefault", { scope: "client", config: false, type: String, default: "#fff4d6", onChange: rerenderSheets });
   reg("enabled", { name: "AID.Settings.Enabled.Name", hint: "AID.Settings.Enabled.Hint", type: Boolean, default: true, onChange: () => { rerenderSheets(); syncAllUnstowed(); } });
   reg("hideSidebar", { name: "AID.Settings.HideSidebar.Name", hint: "AID.Settings.HideSidebar.Hint", type: Boolean, default: true, onChange: rerenderSheets });

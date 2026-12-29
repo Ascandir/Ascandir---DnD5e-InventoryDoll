@@ -737,3 +737,79 @@
 .aid-list .aid-col-ctl > .aid-ictl,
 .aid-list .aid-col-ctl > .aid-ictl-gap,
 .aid-list .aid-col-ctl > .aid-ctl { width: 13px; flex: 0 0 13px; display: flex; justify-content: center; }
+
+/* 0.2.64: Umschalter Liste/Raster */
+.aid-viewbar { display: flex; justify-content: flex-end; gap: 0; margin: 0 0 6px; }
+.aid-viewbar .aid-view-btn {
+  width: auto; height: 26px; min-height: 0; margin: 0; padding: 0 10px; line-height: 24px;
+  font-family: var(--dnd5e-font-roboto-condensed, sans-serif); font-size: 12px;
+  background: var(--dnd5e-color-card, rgba(0,0,0,.25)); color: var(--color-text-secondary);
+  border: 1px solid var(--dnd5e-color-gold, #9f9275); border-radius: 0; box-shadow: none; cursor: pointer;
+}
+.aid-viewbar .aid-view-btn:first-child { border-radius: 4px 0 0 4px; }
+.aid-viewbar .aid-view-btn:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+.aid-viewbar .aid-view-btn.active { background: var(--dnd5e-card-header-1, #4b1b1f); color: #fff; }
+.aid-viewbar .aid-view-btn i { margin-right: 3px; }
+
+/* Rasteransicht: dnd5e-Liste „Nicht verstaut“ wird durch das eigene Raster ersetzt */
+.aid-tab.aid-grid-mode .inventory-element > .items-list { display: none !important; }
+.aid-gridview { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.aid-gridview .aid-grid-main { flex: 999 1 300px; min-width: 0; }
+.aid-gridview .aid-detail { flex: 1 1 230px; max-width: 320px; position: sticky; top: 0; }
+
+.aid-tiles { display: grid; grid-template-columns: repeat(auto-fill, 50px); gap: 6px; margin: 0; padding: 8px 10px 10px; list-style: none; }
+.aid-tile, .aid-tile-free { width: 50px; height: 50px; }
+.aid-tile-free { border: 1px dashed rgba(127,127,127,.35); border-radius: 4px; box-sizing: border-box; }
+.aid-tile .aid-tile-btn {
+  position: relative; display: block; width: 50px; height: 50px; min-height: 0; margin: 0; padding: 0;
+  border: 1px solid rgba(127,127,127,.45); border-radius: 4px; overflow: hidden; background: rgba(0,0,0,.3);
+  box-shadow: none; cursor: pointer;
+}
+.aid-tile .aid-tile-btn img { width: 100%; height: 100%; object-fit: cover; display: block; border: none; }
+.aid-tile .aid-tile-btn:hover, .aid-tile .aid-tile-btn:focus-visible { border-color: var(--dnd5e-color-gold, #c9a35b); }
+.aid-tile.selected .aid-tile-btn { border: 2px solid var(--dnd5e-color-gold, #c9a35b); box-shadow: 0 0 6px rgba(201,163,91,.6); }
+.aid-tile.warn .aid-tile-btn { border-color: #b4515d; }
+.aid-tile-qty, .aid-tile-uses {
+  position: absolute; bottom: 1px; font-family: var(--dnd5e-font-roboto-condensed, sans-serif); font-size: 11px; font-weight: 700;
+  color: #fff; text-shadow: 0 0 2px #000, 0 1px 2px #000; line-height: 1;
+}
+.aid-tile-qty { right: 3px; }
+.aid-tile-uses { left: 3px; font-weight: 500; }
+.aid-tile-dot { position: absolute; top: 3px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 2px #000; }
+.aid-tile-dot.attuned { left: 3px; background: var(--dnd5e-color-gold, #c9a35b); }
+.aid-tile-dot.equipped { right: 3px; background: #7fb3e0; }
+.aid-grid-section .aid-empty { margin: 0; padding: 10px; font-size: 12px; color: var(--color-text-secondary); }
+.aid-unstowed-grid.warn { outline: 1px solid #b4515d; }
+.aid-unstowed-grid.warn > .aid-container-header { background: #5a222b; }
+.aid-warntext { color: #f0c4ca; }
+
+/* Detailbereich */
+.aid-detail {
+  box-sizing: border-box; border-radius: 4px; overflow: hidden;
+  background: var(--dnd5e-background-card, rgba(0,0,0,.25)); border: 1px solid rgba(127,127,127,.3);
+  font-size: 12px;
+}
+.aid-detail.empty { padding: 14px; color: var(--color-text-secondary); line-height: 1.5; }
+.aid-detail.empty p { margin: 0; }
+.aid-detail-head { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--dnd5e-card-header-1, #4b1b1f); color: #fff; }
+.aid-detail-head img { width: 48px; height: 48px; flex: none; border: 2px solid var(--dnd5e-color-gold, #c9a35b); border-radius: 4px; object-fit: cover; }
+.aid-detail-head > div { flex: 1; min-width: 0; }
+.aid-detail-head h3 { margin: 0; font-family: var(--dnd5e-font-roboto-slab, serif); font-size: 15px; border: none; color: #fff; }
+.aid-detail-head .subtitle { font-size: 11px; opacity: .85; }
+.aid-detail-head .aid-ctl { color: #fff; padding: 4px; }
+.aid-detail-facts { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; margin: 0; padding: 10px; }
+.aid-detail-facts dt { color: var(--color-text-secondary); }
+.aid-detail-facts dd { margin: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.aid-detail-facts dd i.currency { display: inline-block; width: 12px; height: 12px; }
+.aid-detail-facts .aid-dmg-row { display: inline-flex; align-items: center; gap: 3px; }
+.aid-detail-facts dnd5e-icon { --icon-size: 12px; width: 12px; height: 12px; }
+.aid-detail-desc { margin: 0 10px; padding: 8px 0; border-top: 1px dotted rgba(127,127,127,.4); max-height: 260px; overflow-y: auto; line-height: 1.45; }
+.aid-detail-desc .item-summary { background: none; padding: 0; }
+.aid-detail-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; }
+.aid-detail-actions .aid-detail-btn {
+  flex: 1 1 calc(50% - 6px); width: auto; height: 30px; min-height: 0; margin: 0; padding: 0 8px; line-height: 28px;
+  font-size: 12px; border-radius: 3px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: transparent; color: inherit; border: 1px solid rgba(127,127,127,.5); box-shadow: none;
+}
+.aid-detail-actions .aid-detail-btn.primary { background: var(--dnd5e-color-gold, #c9a35b); color: #17171f; border-color: transparent; font-weight: 700; }
+.aid-detail-actions .aid-detail-btn.on { border-color: var(--dnd5e-color-gold, #c9a35b); color: var(--dnd5e-color-gold, #c9a35b); }
