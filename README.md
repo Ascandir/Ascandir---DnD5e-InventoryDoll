@@ -13,11 +13,6 @@ In Foundry unter *Module installieren* diesen Manifest-Link eintragen:
 https://github.com/Ascandir/Ascandir---DnD5e-InventoryDoll/releases/latest/download/module.json
 ```
 
-### Ansicht: Liste oder Raster
-
-Über den Behältern schaltet jeder Spieler für sich zwischen **Liste** (klassische Zeilen) und **Raster** um; die Wahl bleibt gespeichert.
-Im Raster sind Waffen, Behälter und „Nicht verstaut“ Kachelfelder (Menge unten rechts, Goldpunkt = eingestimmt, blauer Punkt = ausgerüstet, leere Felder zeigen freie Plätze bei Stückzahl-Behältern). Ein Klick wählt einen Gegenstand aus und zeigt rechts den **Detailbereich** mit Schaden, Wert, Gewicht, Anzahl, Ladungen, Fundort und Beschreibung sowie Knöpfen für Nutzen, Ausrüsten, Einstimmen und Bogen öffnen. Doppelklick benutzt den Gegenstand, Rechtsklick öffnet das Menü, Ziehen funktioniert wie in der Liste.
-
 ## Was das Modul macht
 
 **Links – Paperdoll**

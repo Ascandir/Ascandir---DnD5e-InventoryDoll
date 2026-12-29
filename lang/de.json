@@ -296,19 +296,6 @@
       "Off": "{name} hat die Ausrüstung ausgezogen.",
       "On": "{name} hat die Ausrüstung wieder angezogen.",
       "Unworn": "Ausgezogen – zählt nicht (Alt + Klick zum Anziehen)"
-    },
-    "View": {
-      "Label": "Ansicht",
-      "List": "Liste",
-      "Grid": "Raster",
-      "HalfMove": "halbe Bewegung",
-      "NothingLoose": "Alles verstaut",
-      "Worn": "Am Körper",
-      "Detail": "Ausgewählter Gegenstand",
-      "Pick": "Klicke auf einen Gegenstand, um hier seine Details zu sehen. Doppelklick benutzt ihn, Rechtsklick öffnet das Menü.",
-      "Where": "Liegt in",
-      "ToPurse": "In die Geldbörse",
-      "Sheet": "Bogen öffnen"
     }
   }
 }
