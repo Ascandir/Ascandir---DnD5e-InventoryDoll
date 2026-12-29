@@ -95,7 +95,9 @@
       "NoAttunement": "No free attunement slot ({max}) – {item} is equipped without attunement.",
       "NotInventory": "{item} is not an item from the inventory.",
       "NoStowTarget": "No equipped container available. Attach a container to a container slot first.",
-      "ContainerFull": "The equipped containers do not have enough room – {count} item(s) remain under “Unstowed”."
+      "ContainerFull": "The equipped containers do not have enough room – {count} item(s) remain under “Unstowed”.",
+      "StowNoRoom": "No room left in the attached containers for: {items}",
+      "StowFailed": "Could not be stowed (was reverted): {items}"
     },
     "Info": {
       "AutoFilled": "Equipped items have been sorted in.",

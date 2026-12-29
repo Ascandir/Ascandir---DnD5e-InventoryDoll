@@ -95,7 +95,9 @@
       "NoAttunement": "Kein freier Einstimmungsplatz ({max}) – {item} wird ohne Einstimmung angelegt.",
       "NotInventory": "{item} ist kein Gegenstand aus dem Inventar.",
       "NoStowTarget": "Kein ausgerüsteter Behälter vorhanden. Hänge zuerst einen Behälter an einen Behälter-Slot.",
-      "ContainerFull": "In den ausgerüsteten Behältern ist nicht genug Platz – {count} Gegenstand/Gegenstände bleiben unter „Nicht verstaut“."
+      "ContainerFull": "In den ausgerüsteten Behältern ist nicht genug Platz – {count} Gegenstand/Gegenstände bleiben unter „Nicht verstaut“.",
+      "StowNoRoom": "Kein Platz mehr in den angelegten Behältern für: {items}",
+      "StowFailed": "Konnte nicht einsortiert werden (wurde zurückgesetzt): {items}"
     },
     "Info": {
       "AutoFilled": "Ausgerüstete Gegenstände wurden einsortiert.",

@@ -768,7 +768,7 @@ const stowing = new Set();
 /** Alles unter „Nicht verstaut“ in die ausgerüsteten Behälter legen und gleiche Stapel zusammenführen. */
 async function stowUnstowed(actor) {
   if ( !canEdit(actor) || stowing.has(actor.uuid) ) return;
-  const items = unstowedItems(actor);
+  const items = unstowedItems(actor).filter(i => !isUnarmed(i));
   if ( !items.length ) return;
   const targets = stowTargets(actor);
   if ( !targets.length ) {
@@ -777,12 +777,26 @@ async function stowUnstowed(actor) {
   }
   stowing.add(actor.uuid);
   try {
-    const states = new Map(targets.map(c => [c.id, stowCapacity(c)]));
+    // Füllstand selbst ausrechnen (gleiche Rechnung wie für die neuen Gegenstände)
+    const states = new Map();
+    for ( const c of targets ) {
+      const st = stowCapacity(c);
+      if ( st ) st.used = [...(c.system.contents ?? [])].reduce((sum, i) => sum + stowContribution(i, c, st), 0)
+        + ((st.type === "weight") ? (Number(c.system.currencyWeight) || 0) : 0);
+      states.set(c.id, st);
+      debug("Einsortieren – Behälter", c.name, st ?? "unbegrenzt");
+    }
+    // Kleine Dinge zuerst, damit möglichst viel Platz findet
+    const sizeOf = item => {
+      try { return Number(item.system.totalWeight) || 0; } catch { return 0; }
+    };
+    const order = [...items].sort((x, y) => sizeOf(x) - sizeOf(y));
     const updates = [];
-    let placed = 0;
-    for ( const item of items ) {
+    const left = [];
+    for ( const item of order ) {
       let chosen = null;
       for ( const container of targets ) {
+        if ( container.id === item.id ) continue;
         if ( (item.type === "container") && isInside(actor, container.id, item.id) ) continue;
         const state = states.get(container.id);
         if ( !state ) { chosen = container; break; }
@@ -793,18 +807,21 @@ async function stowUnstowed(actor) {
           break;
         }
       }
-      if ( !chosen ) continue;
-      updates.push(stowUpdate(item, chosen.id));
-      placed++;
+      debug("Einsortieren –", item.name, "→", chosen?.name ?? "passt nirgends");
+      if ( chosen ) updates.push(stowUpdate(item, chosen.id));
+      else left.push(item);
     }
-    if ( !updates.length ) {
-      ui.notifications.warn(L("Warn.ContainerFull", { count: items.length }));
-      return;
+    if ( updates.length ) await commit(actor, null, updates);
+    // Prüfen, was wirklich angekommen ist (andere Module können Änderungen zurückdrehen)
+    const moved = updates.filter(u => actor.items.get(u._id)?.system.container || !actor.items.get(u._id)).length;
+    const lost = updates.filter(u => { const it = actor.items.get(u._id); return it && !it.system.container; })
+      .map(u => actor.items.get(u._id)?.name).filter(Boolean);
+    if ( moved ) ui.notifications.info(L("Info.StowedAll", { count: moved }));
+    if ( left.length ) ui.notifications.warn(L("Warn.StowNoRoom", { items: left.map(i => i.name).join(", ") }));
+    if ( lost.length ) {
+      console.warn(`${ID} | Einsortieren: diese Gegenstände wurden nicht verschoben`, lost);
+      ui.notifications.warn(L("Warn.StowFailed", { items: lost.join(", ") }));
     }
-    await commit(actor, null, updates);
-    ui.notifications.info(L("Info.StowedAll", { count: placed }));
-    const left = items.length - placed;
-    if ( left > 0 ) ui.notifications.warn(L("Warn.ContainerFull", { count: left }));
   } finally {
     stowing.delete(actor.uuid);
   }
